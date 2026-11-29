@@ -18,8 +18,9 @@ namespace HIDrogen.Devices.LowLevel
     {
         None = 0,
 
-        Noisy = 1 << 0,
-        Synthetic = 1 << 1,
+        Optional = 1 << 0,
+        Noisy = 1 << 1,
+        Synthetic = 1 << 2,
     }
 
     [Flags]
@@ -70,6 +71,10 @@ namespace HIDrogen.Devices.LowLevel
         public string path;
         public string displayName;
         public EvdevMappingOption options;
+
+        public bool optional => (options & EvdevMappingOption.Optional) != 0;
+        public bool noisy => (options & EvdevMappingOption.Noisy) != 0;
+        public bool synthetic => (options & EvdevMappingOption.Synthetic) != 0;
 
         public static implicit operator EvdevControlMapping(string path)
         {
@@ -181,7 +186,10 @@ namespace HIDrogen.Devices.LowLevel
         }
 #endif
 
-        public EvdevDeviceMapping WithKey(input_key_code key, EvdevControlMapping mapping)
+        public EvdevDeviceMapping WithKey(
+            input_key_code key,
+            EvdevControlMapping mapping
+        )
         {
 #if UNITY_STANDALONE_LINUX
             ValidateKey(key);
@@ -207,7 +215,10 @@ namespace HIDrogen.Devices.LowLevel
             return this;
         }
 
-        public EvdevDeviceMapping WithHat(int hat, EvdevControlMapping mapping)
+        public EvdevDeviceMapping WithHat(
+            int hat,
+            EvdevControlMapping mapping
+        )
         {
 #if UNITY_STANDALONE_LINUX
             ValidateHat(hat);
@@ -250,6 +261,34 @@ namespace HIDrogen.Devices.LowLevel
             return this;
         }
 
+        public EvdevDeviceMapping WithOptionalKey(
+            input_key_code key,
+            EvdevControlMapping mapping
+        )
+        {
+            mapping.options |= EvdevMappingOption.Optional;
+            return WithKey(key, mapping);
+        }
+
+        public EvdevDeviceMapping WithOptionalAbs(
+            input_abs_code abs,
+            EvdevControlMapping mapping,
+            EvdevAxisOption options = EvdevAxisOption.None
+        )
+        {
+            mapping.options |= EvdevMappingOption.Optional;
+            return WithAbs(abs, mapping, options);
+        }
+
+        public EvdevDeviceMapping WithOptionalHat(
+            int hat,
+            EvdevControlMapping mapping
+        )
+        {
+            mapping.options |= EvdevMappingOption.Optional;
+            return WithHat(hat, mapping);
+        }
+
         public EvdevDeviceMapping WithIgnoredKey(input_key_code key)
         {
 #if UNITY_STANDALONE_LINUX
@@ -275,8 +314,14 @@ namespace HIDrogen.Devices.LowLevel
             // which we can take advantage of to avoid needless allocations of a hash set,
             // at the cost of less convenient checking of whether a mapping is supported.
 
-            bool FindValue<T>(T target, T[] values, ref int index)
+            bool FindInput<T>(EvdevControlMapping mapping, T target, T[] values, ref int index)
             {
+                if (mapping.optional)
+                {
+                    // We don't care whether this input is actually present
+                    return true;
+                }
+
                 // enums are not IComparable<TSelf>...
                 var comparer = Comparer<T>.Default;
 
@@ -289,9 +334,10 @@ namespace HIDrogen.Devices.LowLevel
             }
 
             int keyIndex = 0;
-            foreach (var key in m_Keys.Keys)
+            foreach (var p in m_Keys)
             {
-                if (!FindValue(key, capabilities.supportedKeys, ref keyIndex))
+                var (key, mapping) = (p.Key, p.Value);
+                if (!FindInput(mapping, key, capabilities.supportedKeys, ref keyIndex))
                 {
                     EvdevLayoutFinder.LayoutMatchDebug($"- Missing key {key}");
                     return false;
@@ -299,9 +345,10 @@ namespace HIDrogen.Devices.LowLevel
             }
 
             int absIndex = 0;
-            foreach (var abs in m_Abs.Keys)
+            foreach (var p in m_Abs)
             {
-                if (!FindValue(abs, capabilities.supportedAbs, ref absIndex))
+                var (abs, (mapping, options)) = (p.Key, p.Value);
+                if (!FindInput(mapping, abs, capabilities.supportedAbs, ref absIndex))
                 {
                     EvdevLayoutFinder.LayoutMatchDebug($"- Missing abs {abs}");
                     return false;
@@ -310,8 +357,9 @@ namespace HIDrogen.Devices.LowLevel
 
             keyIndex = 0;
             absIndex = 0;
-            foreach (int hat in m_Hats.Keys)
+            foreach (var p in m_Hats)
             {
+                var (hat, mapping) = (p.Key, p.Value);
                 if (hat < 0 || hat > 3)
                 {
                     // invalid hat
@@ -322,8 +370,8 @@ namespace HIDrogen.Devices.LowLevel
                 var absX = input_abs_code.ABS_HAT0X + (hat * 2);
                 var absY = input_abs_code.ABS_HAT0Y + (hat * 2);
 
-                if (FindValue(absX, capabilities.supportedAbs, ref absIndex) &&
-                    FindValue(absY, capabilities.supportedAbs, ref absIndex))
+                if (FindInput(mapping, absX, capabilities.supportedAbs, ref absIndex) &&
+                    FindInput(mapping, absY, capabilities.supportedAbs, ref absIndex))
                 {
                     // present
                     continue;
@@ -332,10 +380,10 @@ namespace HIDrogen.Devices.LowLevel
                 if (hat == 0 &&
                     // Not all d-pad keys may be available, but we still
                     // make a hat from them so long as any of them are available
-                    (FindValue(input_key_code.BTN_DPAD_UP, capabilities.supportedKeys, ref keyIndex) ||
-                    FindValue(input_key_code.BTN_DPAD_DOWN, capabilities.supportedKeys, ref keyIndex) ||
-                    FindValue(input_key_code.BTN_DPAD_LEFT, capabilities.supportedKeys, ref keyIndex) ||
-                    FindValue(input_key_code.BTN_DPAD_RIGHT, capabilities.supportedKeys, ref keyIndex))
+                    (FindInput(mapping, input_key_code.BTN_DPAD_UP, capabilities.supportedKeys, ref keyIndex) ||
+                    FindInput(mapping, input_key_code.BTN_DPAD_DOWN, capabilities.supportedKeys, ref keyIndex) ||
+                    FindInput(mapping, input_key_code.BTN_DPAD_LEFT, capabilities.supportedKeys, ref keyIndex) ||
+                    FindInput(mapping, input_key_code.BTN_DPAD_RIGHT, capabilities.supportedKeys, ref keyIndex))
                 )
                 {
                     // present
@@ -348,9 +396,10 @@ namespace HIDrogen.Devices.LowLevel
             }
 
             absIndex = 0;
-            foreach (var abs in m_AbsButtons.Keys)
+            foreach (var p in m_AbsButtons)
             {
-                if (!FindValue(abs, capabilities.supportedAbs, ref absIndex))
+                var (abs, (mapping, options)) = (p.Key, p.Value);
+                if (!FindInput(mapping, abs, capabilities.supportedAbs, ref absIndex))
                 {
                     EvdevLayoutFinder.LayoutMatchDebug($"- Missing abs {abs}");
                     return false;
@@ -358,9 +407,10 @@ namespace HIDrogen.Devices.LowLevel
             }
 
             absIndex = 0;
-            foreach (var abs in m_AbsSticks.Keys)
+            foreach (var p in m_AbsSticks)
             {
-                if (!FindValue(abs, capabilities.supportedAbs, ref absIndex))
+                var (abs, (mapping, options)) = (p.Key, p.Value);
+                if (!FindInput(mapping, abs, capabilities.supportedAbs, ref absIndex))
                 {
                     EvdevLayoutFinder.LayoutMatchDebug($"- Missing abs {abs}");
                     return false;
@@ -793,8 +843,8 @@ namespace HIDrogen.Devices.LowLevel
         {
             return builder.AddControl(mapping.path)
                 .WithDisplayName(mapping.displayName)
-                .IsNoisy((mapping.options & EvdevMappingOption.Noisy) != 0)
-                .IsSynthetic((mapping.options & EvdevMappingOption.Synthetic) != 0);
+                .IsNoisy(mapping.noisy)
+                .IsSynthetic(mapping.synthetic);
         }
 
         private InputControlLayout.Builder.ControlBuilder AddHatControl(
