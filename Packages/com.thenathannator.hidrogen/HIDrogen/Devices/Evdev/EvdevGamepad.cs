@@ -8,6 +8,7 @@ namespace HIDrogen.Devices
     // Not platform guarded
 
     using static ControlNames;
+    using static DisplayNames;
 
     [InputControlLayout(hideInUI = true, displayName = "Generic Gamepad")]
     internal sealed class EvdevGamepad : Gamepad
@@ -59,6 +60,11 @@ namespace HIDrogen.Devices
                 .WithStick(input_abs_code.ABS_RX, RightStick)
                 .WithKey(input_key_code.BTN_THUMB_L, LeftStickPress)
                 .WithKey(input_key_code.BTN_THUMB_R, RightStickPress)
+
+                .WithOptionalKey(input_key_code.BTN_GRIP_L, (LeftGrip1, DisplayLeftGrip1))
+                .WithOptionalKey(input_key_code.BTN_GRIP_R, (RightGrip1, DisplayRightGrip1))
+                .WithOptionalKey(input_key_code.BTN_GRIP_L_2, (LeftGrip2, DisplayLeftGrip2))
+                .WithOptionalKey(input_key_code.BTN_GRIP_R_2, (RightGrip2, DisplayRightGrip2))
 
                 // Gamepad spec specifies this for controllers which can switch between multiple profiles
                 // We ignore it since it's not feasible to handle within the input system

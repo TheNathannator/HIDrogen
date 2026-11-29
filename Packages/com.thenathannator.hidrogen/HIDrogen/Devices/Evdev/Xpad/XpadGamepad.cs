@@ -39,6 +39,11 @@ namespace HIDrogen.Devices
                 .WithKey(input_key_code.BTN_THUMB_L, (LeftStickPress, DisplayLeftStickPress))
                 .WithKey(input_key_code.BTN_THUMB_R, (RightStickPress, DisplayRightStickPress))
 
+                .WithOptionalKey(input_key_code.BTN_GRIP_L, (LeftGrip1, DisplayLeftPaddle1))
+                .WithOptionalKey(input_key_code.BTN_GRIP_R, (RightGrip1, DisplayRightPaddle1))
+                .WithOptionalKey(input_key_code.BTN_GRIP_L_2, (LeftGrip2, DisplayLeftPaddle2))
+                .WithOptionalKey(input_key_code.BTN_GRIP_R_2, (RightGrip2, DisplayRightPaddle2))
+
                 // Gamepad spec specifies this for controllers which can switch between multiple profiles
                 // We ignore it since it's not feasible to handle within the input system
                 .WithIgnoredAbs(input_abs_code.ABS_PROFILE)

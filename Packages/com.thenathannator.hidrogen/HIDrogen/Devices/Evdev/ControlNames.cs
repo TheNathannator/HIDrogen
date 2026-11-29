@@ -32,8 +32,8 @@ namespace HIDrogen.Devices
         public const string LeftTouchpadPress = "leftTouchpadPress";
         public const string RightTouchpadPress = "rightTouchpadPress";
 
-        public const string LeftGrip1 = "leftGrip";
-        public const string RightGrip1 = "rightGrip";
+        public const string LeftGrip1 = "leftGrip1";
+        public const string RightGrip1 = "rightGrip1";
         public const string LeftGrip2 = "leftGrip2";
         public const string RightGrip2 = "rightGrip2";
     }

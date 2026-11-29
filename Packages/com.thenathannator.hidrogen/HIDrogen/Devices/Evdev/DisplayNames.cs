@@ -52,6 +52,11 @@ namespace HIDrogen.Devices
         public const string DisplayLeftGrip2 = "Left Grip 2";
         public const string DisplayRightGrip2 = "Right Grip 2";
 
+        public const string DisplayLeftPaddle1 = "Left Paddle 1";
+        public const string DisplayRightPaddle1 = "Right Paddle 1";
+        public const string DisplayLeftPaddle2 = "Left Paddle 2";
+        public const string DisplayRightPaddle2 = "Right Paddle 2";
+
         public const string DisplayL1 = "L1";
         public const string DisplayR1 = "R1";
         public const string DisplayL2 = "L2";
