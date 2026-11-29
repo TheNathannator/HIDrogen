@@ -534,7 +534,7 @@ namespace HIDrogen.Backend.Linux
                 santrollerCapabilities = deviceInfo.santrollerCapabilities,
 
                 supportedKeys = Array.Empty<input_key_code>(),
-                supportedAbs = Array.Empty<input_abs_code>(),
+                supportedAbs = Array.Empty<EvdevSupportedAbs>(),
                 supportedRel = Array.Empty<input_rel_code>(),
             };
 
@@ -557,7 +557,7 @@ namespace HIDrogen.Backend.Linux
 
             // Collect into lists for easier use
             var supportedKeys = new List<input_key_code>();
-            var supportedAbs = new List<input_abs_code>();
+            var supportedAbs = new List<EvdevSupportedAbs>();
             var supportedRel = new List<input_rel_code>();
 
             for (input_key_code key = 0; key < input_key_code.KEY_MAX; key++)
@@ -572,7 +572,20 @@ namespace HIDrogen.Backend.Linux
             {
                 if (absMask.TestBit(abs))
                 {
-                    supportedAbs.Add(abs);
+                    var absInfo = new input_absinfo();
+                    if (Ioctl.ioctl(fd, EVIOCGABS(abs), ref absInfo) < 0)
+                    {
+                        Logging.LastError($"Failed to get evdev absinfo, skipping {abs}");
+                        continue;
+                    }
+
+                    absInfo.value = 0; // we don't care about the retrieved state here
+
+                    supportedAbs.Add(new EvdevSupportedAbs()
+                    {
+                        code = abs,
+                        info = absInfo,
+                    });
                 }
             }
 
@@ -587,23 +600,6 @@ namespace HIDrogen.Backend.Linux
             capabilities.supportedKeys = supportedKeys.ToArray();
             capabilities.supportedAbs = supportedAbs.ToArray();
             capabilities.supportedRel = supportedRel.ToArray();
-
-            // Collect abs calibration info
-            capabilities.absInfo = new input_absinfo[capabilities.supportedAbs.Length];
-
-            for (int i = 0; i < capabilities.supportedAbs.Length; i++)
-            {
-                var abs = capabilities.supportedAbs[i];
-                var absInfo = new input_absinfo();
-                if (Ioctl.ioctl(fd, EVIOCGABS(abs), ref absInfo) < 0)
-                {
-                    Logging.LastError("Failed to get evdev absinfo");
-                    continue;
-                }
-
-                absInfo.value = 0; // we don't care about the retrieved state here
-                capabilities.absInfo[i] = absInfo;
-            }
 
             return true;
         }

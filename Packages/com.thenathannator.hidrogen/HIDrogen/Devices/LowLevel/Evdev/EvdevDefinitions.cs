@@ -6,6 +6,14 @@ using UnityEngine.InputSystem.Utilities;
 namespace HIDrogen.Devices.LowLevel
 {
     // Intentionally public and not platform guarded, for other packages to reference.
+
+    [Serializable]
+    public struct EvdevSupportedAbs
+    {
+        public input_abs_code code;
+        public input_absinfo info;
+    }
+
     [Serializable]
     public struct EvdevCapabilities
     {
@@ -22,10 +30,8 @@ namespace HIDrogen.Devices.LowLevel
         public byte santrollerCapabilities;
 
         public input_key_code[] supportedKeys;
-        public input_abs_code[] supportedAbs;
+        public EvdevSupportedAbs[] supportedAbs;
         public input_rel_code[] supportedRel;
-
-        public input_absinfo[] absInfo;
 
         internal InputDeviceMatcher ApplyToMatcher(InputDeviceMatcher matcher)
         {

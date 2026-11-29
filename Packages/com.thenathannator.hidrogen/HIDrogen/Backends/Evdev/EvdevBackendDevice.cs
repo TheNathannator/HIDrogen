@@ -284,10 +284,10 @@ namespace HIDrogen.Backend.Linux
 
             for (int i = 0; i < m_Capabilities.supportedAbs.Length; i++)
             {
-                var absCode = m_Capabilities.supportedAbs[i];
+                var abs = m_Capabilities.supportedAbs[i];
 
                 var absInfo = new input_absinfo();
-                if (Ioctl.ioctl(m_Fd, EVIOCGABS(absCode), ref absInfo) < 0)
+                if (Ioctl.ioctl(m_Fd, EVIOCGABS(abs.code), ref absInfo) < 0)
                 {
                     if (Posix.errno.IsDeviceDisconnect())
                     {
@@ -298,7 +298,7 @@ namespace HIDrogen.Backend.Linux
                     absInfo.value = 0;
                 }
 
-                m_StateHandlerLocked.WriteAbs(m_StateLocked, absCode, absInfo.value);
+                m_StateHandlerLocked.WriteAbs(m_StateLocked, abs.code, absInfo.value);
             }
 
             // Relative axes should not be synced; attempting to do so will just make them jitter briefly
@@ -313,11 +313,11 @@ namespace HIDrogen.Backend.Linux
         {
             for (int i = 0; i < m_Capabilities.supportedAbs.Length; i++)
             {
-                var absCode = m_Capabilities.supportedAbs[i];
+                var abs = m_Capabilities.supportedAbs[i];
 
                 // Retrieve current state to avoid overwriting value/min/max
                 var absInfo = new input_absinfo();
-                if (Ioctl.ioctl(m_Fd, EVIOCGABS(absCode), ref absInfo) < 0)
+                if (Ioctl.ioctl(m_Fd, EVIOCGABS(abs.code), ref absInfo) < 0)
                 {
                     if (Posix.errno.IsDeviceDisconnect())
                     {
@@ -331,7 +331,7 @@ namespace HIDrogen.Backend.Linux
                 absInfo.fuzz = 0;
                 absInfo.flat = 0;
 
-                if (Ioctl.ioctl(m_Fd, EVIOCSABS(absCode), ref absInfo) < 0)
+                if (Ioctl.ioctl(m_Fd, EVIOCSABS(abs.code), ref absInfo) < 0)
                 {
                     if (Posix.errno.IsDeviceDisconnect())
                     {
@@ -348,12 +348,11 @@ namespace HIDrogen.Backend.Linux
         {
             for (int i = 0; i < m_Capabilities.supportedAbs.Length; i++)
             {
-                var absCode = m_Capabilities.supportedAbs[i];
-                var originalAbsInfo = m_Capabilities.absInfo[i];
+                var abs = m_Capabilities.supportedAbs[i];
 
                 // Retrieve current state to avoid overwriting value/min/max
                 var newAbsInfo = new input_absinfo();
-                if (Ioctl.ioctl(m_Fd, EVIOCGABS(absCode), ref newAbsInfo) < 0)
+                if (Ioctl.ioctl(m_Fd, EVIOCGABS(abs.code), ref newAbsInfo) < 0)
                 {
                     if (Posix.errno.IsDeviceDisconnect())
                     {
@@ -364,10 +363,11 @@ namespace HIDrogen.Backend.Linux
                     continue;
                 }
 
-                newAbsInfo.fuzz = originalAbsInfo.fuzz;
-                newAbsInfo.flat = originalAbsInfo.flat;
+                // Restore from memory
+                newAbsInfo.fuzz = abs.info.fuzz;
+                newAbsInfo.flat = abs.info.flat;
 
-                if (Ioctl.ioctl(m_Fd, EVIOCSABS(absCode), ref newAbsInfo) < 0)
+                if (Ioctl.ioctl(m_Fd, EVIOCSABS(abs.code), ref newAbsInfo) < 0)
                 {
                     if (Posix.errno.IsDeviceDisconnect())
                     {

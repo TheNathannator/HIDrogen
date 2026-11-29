@@ -72,7 +72,7 @@ namespace HIDrogen.Devices.LowLevel
 
                 for (int i = 0; i < supportedAbs.Length; i++)
                 {
-                    int abs = (int)supportedAbs[i];
+                    int abs = (int)supportedAbs[i].code;
                     int byteOffset = i * sizeof(int);
                     m_AbsByteOffsets[abs] = (ushort)(m_KeyEndByte + byteOffset);
                 }

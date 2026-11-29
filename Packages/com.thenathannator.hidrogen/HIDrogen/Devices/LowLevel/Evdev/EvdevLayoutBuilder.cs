@@ -314,7 +314,13 @@ namespace HIDrogen.Devices.LowLevel
             // which we can take advantage of to avoid needless allocations of a hash set,
             // at the cost of less convenient checking of whether a mapping is supported.
 
-            bool FindInput<T>(EvdevControlMapping mapping, T target, T[] values, ref int index)
+            bool FindInput<T, TElement>(
+                EvdevControlMapping mapping,
+                T target,
+                TElement[] values,
+                ref int index,
+                Func<TElement, T> getValue = null
+            )
             {
                 if (mapping.optional)
                 {
@@ -322,15 +328,25 @@ namespace HIDrogen.Devices.LowLevel
                     return true;
                 }
 
+                if (getValue == null)
+                {
+                    if (typeof(TElement) != typeof(T))
+                    {
+                        throw new InvalidOperationException($"Cannot automatically compare {typeof(TElement)} and {typeof(T)}");
+                    }
+
+                    getValue = (e) => (T)(object)e;
+                }
+
                 // enums are not IComparable<TSelf>...
                 var comparer = Comparer<T>.Default;
 
-                while (index < values.Length && comparer.Compare(values[index], target) < 0)
+                while (index < values.Length && comparer.Compare(getValue(values[index]), target) < 0)
                 {
                     index++;
                 }
 
-                return index < values.Length && comparer.Compare(values[index], target) == 0;
+                return index < values.Length && comparer.Compare(getValue(values[index]), target) == 0;
             }
 
             int keyIndex = 0;
@@ -476,9 +492,9 @@ namespace HIDrogen.Devices.LowLevel
 
             foreach (var abs in capabilities.supportedAbs)
             {
-                if (mappings == null || !mappings.m_IgnoredAbs.Contains(abs))
+                if (mappings == null || !mappings.m_IgnoredAbs.Contains(abs.code))
                 {
-                    m_AvailableAbs.Add(abs);
+                    m_AvailableAbs.Add(abs.code);
                 }
             }
 
@@ -504,10 +520,10 @@ namespace HIDrogen.Devices.LowLevel
             for (int absIndex = 0; absIndex < capabilities.supportedAbs.Length; absIndex++)
             {
                 var abs = capabilities.supportedAbs[absIndex];
-                if (m_AvailableAbs.Contains(abs))
+                if (m_AvailableAbs.Contains(abs.code))
                 {
                     MakeAbsControl(builder, absIndex, absStartByte);
-                    m_AvailableAbs.Remove(abs);
+                    m_AvailableAbs.Remove(abs.code);
                 }
             }
 
@@ -550,31 +566,29 @@ namespace HIDrogen.Devices.LowLevel
         {
             var abs = capabilities.supportedAbs[absIndex];
 
-            if (abs.IsHatX() &&
+            if (abs.code.IsHatX() &&
                 IsDigitalHat(absIndex) &&
                 // Only group hats if both axes are available
-                IsAbsAvailable(abs) &&
-                IsAbsAvailable(abs + 1))
+                IsAbsAvailable(abs.code) &&
+                IsAbsAvailable(abs.code + 1))
             {
                 // Group hat axes
                 MakeHatControl(builder, absIndex, absStartByte);
                 return;
             }
 
-            if (mappings != null && mappings.m_AbsSticks.ContainsKey(abs))
+            if (mappings != null && mappings.m_AbsSticks.ContainsKey(abs.code))
             {
                 MakeStickControl(builder, absIndex, absStartByte);
                 return;
             }
 
-            var absInfo = capabilities.absInfo[absIndex];
-
-            int zero = GetAbsZeroPoint(absInfo);
-            int min = absInfo.minimum;
-            int max = absInfo.maximum;
+            int zero = GetAbsZeroPoint(abs.info);
+            int min = abs.info.minimum;
+            int max = abs.info.maximum;
 
             // Invert Y axes, except for hats since their non-hat usages are typically not inverted
-            if (abs.IsAxisY() /* || abs.IsHatY() */)
+            if (abs.code.IsAxisY() /* || abs.IsHatY() */)
             {
                 (min, max) = (max, min);
             }
@@ -583,12 +597,12 @@ namespace HIDrogen.Devices.LowLevel
             string parameters = $"zeroPoint={zero},minValue={min},maxValue={max}";
             var mapping = new EvdevControlMapping()
             {
-                path = ToControlPath(abs),
-                displayName = ToDisplayName(abs),
+                path = ToControlPath(abs.code),
+                displayName = ToDisplayName(abs.code),
             };
             if (mappings != null)
             {
-                if (mappings.m_Abs.TryGetValue(abs, out var a))
+                if (mappings.m_Abs.TryGetValue(abs.code, out var a))
                 {
                     if ((a.options & EvdevAxisOption.Inverted) != 0)
                     {
@@ -604,7 +618,7 @@ namespace HIDrogen.Devices.LowLevel
                     mapping = a.mapping;
                     parameters = $"zeroPoint={zero},minValue={min},maxValue={max}";
                 }
-                else if (mappings.m_AbsButtons.TryGetValue(abs, out var b))
+                else if (mappings.m_AbsButtons.TryGetValue(abs.code, out var b))
                 {
                     if ((b.options & EvdevButtonAxisOption.Inverted) != 0)
                     {
@@ -740,17 +754,16 @@ namespace HIDrogen.Devices.LowLevel
             for (int i = 0; i < absCount; i++)
             {
                 var abs = capabilities.supportedAbs[absIndex + i];
-                var absInfo = capabilities.absInfo[absIndex + i];
 
                 string positive = i == 0 ? "right" : "up";
                 string negative = i == 0 ? "left" : "down";
 
-                int zero = GetAbsZeroPoint(absInfo);
-                int min = absInfo.minimum;
-                int max = absInfo.maximum;
+                int zero = GetAbsZeroPoint(abs.info);
+                int min = abs.info.minimum;
+                int max = abs.info.maximum;
 
                 // Y axis is inverted
-                if (abs.IsHatY())
+                if (abs.code.IsHatY())
                 {
                     (min, max) = (max, min);
                 }
@@ -771,15 +784,15 @@ namespace HIDrogen.Devices.LowLevel
             }
 
             // Consume abs bits
-            m_AvailableAbs.Remove(capabilities.supportedAbs[absIndex]);
-            m_AvailableAbs.Remove(capabilities.supportedAbs[absIndex + 1]);
+            m_AvailableAbs.Remove(capabilities.supportedAbs[absIndex].code);
+            m_AvailableAbs.Remove(capabilities.supportedAbs[absIndex + 1].code);
         }
 
         private void MakeStickControl(InputControlLayout.Builder builder, int absIndex, int absStartByte)
         {
             const int absCount = 2;
 
-            var (mapping, options) = mappings.m_AbsSticks[capabilities.supportedAbs[absIndex]];
+            var (mapping, options) = mappings.m_AbsSticks[capabilities.supportedAbs[absIndex].code];
 
             string stickRoot = mapping.path;
             AddControl(builder, mapping)
@@ -790,18 +803,17 @@ namespace HIDrogen.Devices.LowLevel
             for (int i = 0; i < 2; i++)
             {
                 var abs = capabilities.supportedAbs[absIndex + i];
-                var absInfo = capabilities.absInfo[absIndex + i];
 
                 string axis = i == 0 ? "x" : "y";
                 string positive = i == 0 ? "right" : "up";
                 string negative = i == 0 ? "left" : "down";
 
-                int zero = GetAbsZeroPoint(absInfo);
-                int min = absInfo.minimum;
-                int max = absInfo.maximum;
+                int zero = GetAbsZeroPoint(abs.info);
+                int min = abs.info.minimum;
+                int max = abs.info.maximum;
 
                 // Invert Y axes naturally
-                bool naturallyInverted = abs.IsAxisY() || abs.IsHatY();
+                bool naturallyInverted = abs.code.IsAxisY() || abs.code.IsHatY();
 
                 bool configuredInverted = i == 0
                     ? (options & EvdevStickOption.InvertX) != 0
@@ -835,8 +847,8 @@ namespace HIDrogen.Devices.LowLevel
             }
 
             // Consume abs bits
-            m_AvailableAbs.Remove(capabilities.supportedAbs[absIndex]);
-            m_AvailableAbs.Remove(capabilities.supportedAbs[absIndex + 1]);
+            m_AvailableAbs.Remove(capabilities.supportedAbs[absIndex].code);
+            m_AvailableAbs.Remove(capabilities.supportedAbs[absIndex + 1].code);
         }
 
         private InputControlLayout.Builder.ControlBuilder AddControl(InputControlLayout.Builder builder, EvdevControlMapping mapping)
@@ -924,24 +936,21 @@ namespace HIDrogen.Devices.LowLevel
             var absX = capabilities.supportedAbs[absIndex];
             var absY = capabilities.supportedAbs[absIndex + 1];
 
-            if (!absX.IsHatX() || !absY.IsHatY())
+            if (!absX.code.IsHatX() || !absY.code.IsHatY())
             {
                 return false;
             }
 
-            var absInfoX = capabilities.absInfo[absIndex];
-            var absInfoY = capabilities.absInfo[absIndex + 1];
-
             // If both axes are constrained to [-1, 1], they're definitely digital
-            if (absInfoX.minimum == -1 && absInfoX.maximum == 1 &&
-                absInfoY.minimum == -1 && absInfoY.maximum == 1)
+            if (absX.info.minimum == -1 && absX.info.maximum == 1 &&
+                absY.info.minimum == -1 && absY.info.maximum == 1)
             {
                 return true;
             }
 
             // If both axes lack fuzz, flat, and resolution, they're probably digital
-            if (absInfoX.fuzz == 0 && absInfoX.flat == 0 && absInfoX.resolution == 0 &&
-                absInfoY.fuzz == 0 && absInfoY.flat == 0 && absInfoY.resolution == 0)
+            if (absX.info.fuzz == 0 && absX.info.flat == 0 && absX.info.resolution == 0 &&
+                absY.info.fuzz == 0 && absY.info.flat == 0 && absY.info.resolution == 0)
             {
                 return true;
             }
