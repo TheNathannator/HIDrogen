@@ -70,7 +70,7 @@ namespace HIDrogen.Devices
                 // We ignore it since it's not feasible to handle within the input system
                 .WithIgnoredAbs(input_abs_code.ABS_PROFILE);
 
-            // Fully digital
+            // Digital shoulders, digital triggers
             EvdevLayoutFinder.RegisterLayout<EvdevGamepad>(
                 baseMappings.Clone()
                     .WithKey(input_key_code.BTN_TL, LeftShoulder)
@@ -87,8 +87,22 @@ namespace HIDrogen.Devices
                     .WithKey(input_key_code.BTN_TR, RightShoulder)
                     .WithAbsButton(input_abs_code.ABS_Z, LeftTrigger)
                     .WithAbsButton(input_abs_code.ABS_RZ, RightTrigger),
+                new EvdevDeviceMatcher()
+            );
+
+            // Digital shoulders, digital *and* analog triggers
+            EvdevLayoutFinder.RegisterLayout<EvdevGamepad>(
+                baseMappings.Clone()
+                    .WithKey(input_key_code.BTN_TL, LeftShoulder)
+                    .WithKey(input_key_code.BTN_TR, RightShoulder)
+                    .WithKey(input_key_code.BTN_TL_2, (LeftTriggerPress, DisplayLeftTriggerPress))
+                    .WithKey(input_key_code.BTN_TR_2, (RightTriggerPress, DisplayRightTriggerPress))
+                    .WithAbsButton(input_abs_code.ABS_Z, LeftTrigger)
+                    .WithAbsButton(input_abs_code.ABS_RZ, RightTrigger),
                 new EvdevDeviceMatcher(),
-                priority: 1 // Prioritize above other gamepad matches
+                // Without prioritization, it will be undefined which of these 3 mappings gets
+                // matched for these kinds of gamepads
+                priority: 1
             );
         }
     }
