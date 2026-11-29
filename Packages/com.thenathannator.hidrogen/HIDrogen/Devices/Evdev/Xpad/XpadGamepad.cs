@@ -57,7 +57,13 @@ namespace HIDrogen.Devices
                 .WithIgnoredKey(input_key_code.BTN_TRIGGER_HAPPY_1)
                 .WithIgnoredKey(input_key_code.BTN_TRIGGER_HAPPY_2)
                 .WithIgnoredKey(input_key_code.BTN_TRIGGER_HAPPY_3)
-                .WithIgnoredKey(input_key_code.BTN_TRIGGER_HAPPY_4);
+                .WithIgnoredKey(input_key_code.BTN_TRIGGER_HAPPY_4)
+
+                // Older versions of xpad report paddles as TRIGGER_HAPPY 5-8
+                .WithOptionalKey(input_key_code.BTN_TRIGGER_HAPPY_5, (LeftGrip1, DisplayLeftPaddle1))
+                .WithOptionalKey(input_key_code.BTN_TRIGGER_HAPPY_6, (RightGrip1, DisplayRightPaddle1))
+                .WithOptionalKey(input_key_code.BTN_TRIGGER_HAPPY_7, (LeftGrip2, DisplayLeftPaddle2))
+                .WithOptionalKey(input_key_code.BTN_TRIGGER_HAPPY_8, (RightGrip2, DisplayRightPaddle2));
 
             EvdevLayoutFinder.RegisterLayout<XpadGamepad>(
                 mappings,
