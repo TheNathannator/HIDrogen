@@ -27,7 +27,8 @@ namespace HIDrogen.InputDebug
         private int m_LineStartIndex = 0;
         private int m_LineCount = 0;
 
-        private bool m_Dirty;
+        private bool m_TextDirty;
+        private int m_ScrollDirty;
 
         private void Awake()
         {
@@ -42,10 +43,32 @@ namespace HIDrogen.InputDebug
                 Array.Resize(ref m_VisibleLines, m_MaxVisibleLines);
             }
 
-            if (m_Dirty)
+            if (m_TextDirty)
             {
                 UpdateText();
-                m_Dirty = false;
+                m_TextDirty = false;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            // Text updates take a couple frames to finish propogating
+            switch (m_ScrollDirty)
+            {
+                case 1:
+                case 2:
+                {
+                    // Wait for text to finish updating
+                    m_ScrollDirty++;
+                    break;
+                }
+                case 3:
+                {
+                    // Scroll value is effectively a normalized Y position, so 1 is top and 0 is bottom
+                    m_Scroll.verticalScrollbar.value = 0;
+                    m_ScrollDirty = 0;
+                    break;
+                }
             }
         }
 
@@ -68,7 +91,7 @@ namespace HIDrogen.InputDebug
                 }
             }
 
-            m_Dirty = true;
+            m_TextDirty = true;
         }
 
         private void UpdateText()
@@ -90,8 +113,7 @@ namespace HIDrogen.InputDebug
 
             if (m_SnapToEndOnNewLine)
             {
-                // Scroll value is effectively a normalized Y position, so 1 is top and 0 is bottom
-                m_Scroll.verticalScrollbar.value = 0;
+                m_ScrollDirty = 1;
             }
         }
     }
