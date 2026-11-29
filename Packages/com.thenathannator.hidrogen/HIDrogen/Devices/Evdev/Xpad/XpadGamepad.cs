@@ -10,7 +10,7 @@ namespace HIDrogen.Devices
     using static ControlNames;
     using static DisplayNames;
 
-    [InputControlLayout(hideInUI = true, displayName = "Xbox 360 Controller")]
+    [InputControlLayout(hideInUI = true, displayName = "XInput Controller")]
     internal sealed class XpadGamepad : Gamepad
     {
         internal static void Initialize()
@@ -22,6 +22,10 @@ namespace HIDrogen.Devices
                 .WithIgnoredKey(input_key_code.BTN_MODE) // System
                 .WithIgnoredKey(input_key_code.KEY_RECORD) // Share
 
+                // xpad uses BTN_A/B/X/Y for mapping face buttons instead of BTN_SOUTH/EAST/WEST/NORTH.
+                // Because BTN_X and BTN_Y refer to BTN_NORTH and BTN_WEST instead of vice versa,
+                // X and Y would be swapped under the generic EvdevGamepad layout, which means we
+                // have to specially map xpad gamepads here.
                 .WithKey(input_key_code_alt.BTN_A, (ButtonSouth, DisplayA))
                 .WithKey(input_key_code_alt.BTN_B, (ButtonEast, DisplayB))
                 .WithKey(input_key_code_alt.BTN_X, (ButtonWest, DisplayX))

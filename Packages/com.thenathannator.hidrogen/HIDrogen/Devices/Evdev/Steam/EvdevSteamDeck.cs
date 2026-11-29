@@ -50,21 +50,25 @@ namespace HIDrogen.Devices
                 .WithKey(input_key_code.BTN_THUMB, (LeftTouchpadPress, DisplayLeftTouchpadPress))
                 .WithKey(input_key_code.BTN_THUMB_2, (RightTouchpadPress, DisplayRightTouchpadPress));
 
+            var gripMappings = mappings.Clone()
+                .WithKey(input_key_code.BTN_GRIP_L, (LeftGrip1, DisplayL4))
+                .WithKey(input_key_code.BTN_GRIP_R, (RightGrip1, DisplayR4))
+                .WithKey(input_key_code.BTN_GRIP_L_2, (LeftGrip2, DisplayL5))
+                .WithKey(input_key_code.BTN_GRIP_R_2, (RightGrip2, DisplayR5));
+
+            var triggerHappyMappings = mappings.Clone()
+                .WithKey(input_key_code.BTN_TRIGGER_HAPPY_1, (LeftGrip1, DisplayL4))
+                .WithKey(input_key_code.BTN_TRIGGER_HAPPY_2, (RightGrip1, DisplayR4))
+                .WithKey(input_key_code.BTN_TRIGGER_HAPPY_3, (LeftGrip2, DisplayL5))
+                .WithKey(input_key_code.BTN_TRIGGER_HAPPY_4, (RightGrip2, DisplayR5));
+
             // Steam Deck internal gamepad
             EvdevLayoutFinder.RegisterLayout<EvdevSteamDeck>(
-                mappings.Clone()
-                    .WithKey(input_key_code.BTN_GRIP_L, (LeftGrip1, DisplayL4))
-                    .WithKey(input_key_code.BTN_GRIP_R, (RightGrip1, DisplayR4))
-                    .WithKey(input_key_code.BTN_GRIP_L_2, (LeftGrip2, DisplayL5))
-                    .WithKey(input_key_code.BTN_GRIP_R_2, (RightGrip2, DisplayR5)),
+                gripMappings,
                 new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1205)
             );
             EvdevLayoutFinder.RegisterLayout<EvdevSteamDeck>(
-                mappings.Clone()
-                    .WithKey(input_key_code.BTN_TRIGGER_HAPPY_1, (LeftGrip1, DisplayL4))
-                    .WithKey(input_key_code.BTN_TRIGGER_HAPPY_2, (RightGrip1, DisplayR4))
-                    .WithKey(input_key_code.BTN_TRIGGER_HAPPY_3, (LeftGrip2, DisplayL5))
-                    .WithKey(input_key_code.BTN_TRIGGER_HAPPY_4, (RightGrip2, DisplayR5)),
+                triggerHappyMappings,
                 new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1205)
             );
         }
