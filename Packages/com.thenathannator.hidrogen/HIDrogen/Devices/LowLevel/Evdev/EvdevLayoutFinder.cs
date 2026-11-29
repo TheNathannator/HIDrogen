@@ -82,6 +82,7 @@ namespace HIDrogen.Devices.LowLevel
             public InputDeviceMatcher matcher;
             public EvdevLayoutMatchPredicate predicate;
             public EvdevDeviceMapping mappings;
+            public int priority;
             public bool isStatic;
         }
 
@@ -131,6 +132,7 @@ namespace HIDrogen.Devices.LowLevel
 
             int bestMatchIndex = -1;
             float bestMatch = 0;
+            int bestPriority = int.MinValue;
             for (int i = 0; i < s_Registry.Count; i++)
             {
                 var registration = s_Registry[i];
@@ -161,15 +163,19 @@ namespace HIDrogen.Devices.LowLevel
                     match += predicateMatch;
                 }
 
-                if (match > bestMatch)
+                if (match > bestMatch &&
+                    (bestMatchIndex < 0 ||
+                    registration.layoutName != s_Registry[bestMatchIndex].layoutName ||
+                    registration.priority > bestPriority))
                 {
-                    LayoutMatchDebug($"- New best match (score {match})");
+                    LayoutMatchDebug($"- New best match (score {match}, priority {registration.priority})");
                     bestMatch = match;
                     bestMatchIndex = i;
+                    bestPriority = registration.priority;
                 }
                 else
                 {
-                    LayoutMatchDebug($"- Matches but ranks lower (score {match})");
+                    LayoutMatchDebug($"- Matches but ranks lower (score {match}, priority {registration.priority})");
                 }
             }
 
@@ -259,7 +265,8 @@ namespace HIDrogen.Devices.LowLevel
         public static void RegisterLayout<TDevice>(
             EvdevDeviceMapping mappings,
             EvdevDeviceMatcher matcher,
-            EvdevLayoutMatchPredicate predicate = null
+            EvdevLayoutMatchPredicate predicate = null,
+            int priority = 0
         )
             where TDevice : InputDevice
         {
@@ -274,6 +281,7 @@ namespace HIDrogen.Devices.LowLevel
                 mappings = mappings,
                 matcher = matcher.ToMatcher(),
                 predicate = predicate,
+                priority = priority,
                 isStatic = false,
             });
 #endif
@@ -284,7 +292,8 @@ namespace HIDrogen.Devices.LowLevel
         public static void RegisterStaticLayout<TDevice>(
             EvdevDeviceMapping mappings,
             EvdevDeviceMatcher matcher,
-            EvdevLayoutMatchPredicate predicate = null
+            EvdevLayoutMatchPredicate predicate = null,
+            int priority = 0
         )
             where TDevice : InputDevice
         {
@@ -299,6 +308,7 @@ namespace HIDrogen.Devices.LowLevel
                 mappings = mappings,
                 matcher = matcher.ToMatcher(),
                 predicate = predicate,
+                priority = priority,
                 isStatic = true,
             });
 #endif
