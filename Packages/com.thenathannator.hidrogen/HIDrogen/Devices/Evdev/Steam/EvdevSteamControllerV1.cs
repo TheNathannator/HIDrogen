@@ -59,18 +59,30 @@ namespace HIDrogen.Devices
                     options = EvdevMappingOption.Synthetic,
                 });
 
+            var gripMappings = mappings.Clone()
+                .WithKey(input_key_code.BTN_GRIP_L, (LeftGrip1, DisplayLeftGrip))
+                .WithKey(input_key_code.BTN_GRIP_R, (RightGrip1, DisplayRightGrip));
+
+            var triggerHappyMappings = mappings.Clone()
+                .WithKey(input_key_code.BTN_TRIGGER_HAPPY_1, (LeftGrip1, DisplayLeftGrip))
+                .WithKey(input_key_code.BTN_TRIGGER_HAPPY_2, (RightGrip1, DisplayRightGrip));
+
             // Steam Controller v1 (wired)
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV1>(
-                mappings.Clone()
-                    .WithKey(input_key_code.BTN_GRIP_L, (LeftGrip1, DisplayL4))
-                    .WithKey(input_key_code.BTN_GRIP_R, (RightGrip1, DisplayR4)),
+                gripMappings,
+                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1102)
+            );
+            EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV1>(
+                triggerHappyMappings,
                 new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1102)
             );
             // Steam Controller v1 (BLE)
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV1>(
-                mappings.Clone()
-                    .WithKey(input_key_code.BTN_TRIGGER_HAPPY_1, (LeftGrip1, DisplayL4))
-                    .WithKey(input_key_code.BTN_TRIGGER_HAPPY_2, (RightGrip1, DisplayR4)),
+                gripMappings,
+                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1142)
+            );
+            EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV1>(
+                triggerHappyMappings,
                 new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1142)
             );
         }
