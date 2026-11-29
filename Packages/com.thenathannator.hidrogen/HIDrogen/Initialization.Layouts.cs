@@ -20,7 +20,6 @@ namespace HIDrogen
             EvdevGamepad.Initialize();
 
             // Steam
-            EvdevSteamVirtualController.Initialize();
             EvdevSteamControllerV1.Initialize();
             EvdevSteamControllerV2.Initialize();
             EvdevSteamDeck.Initialize();

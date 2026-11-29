@@ -64,6 +64,11 @@ namespace HIDrogen.Devices
                 new EvdevDeviceMatcher()
                     .WithDriver(EvdevDefinitions.DriverXpad)
             );
+            EvdevLayoutFinder.RegisterLayout<XpadGamepad>(
+                mappings,
+                new EvdevDeviceMatcher()
+                    .WithHardwareIds(0x28DE, 0x11FF)
+            );
         }
     }
 }
