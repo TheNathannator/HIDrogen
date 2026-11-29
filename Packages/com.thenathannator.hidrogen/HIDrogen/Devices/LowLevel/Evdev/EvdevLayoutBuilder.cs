@@ -364,7 +364,7 @@ namespace HIDrogen.Devices.LowLevel
             foreach (var p in m_Abs)
             {
                 var (abs, (mapping, options)) = (p.Key, p.Value);
-                if (!FindInput(mapping, abs, capabilities.supportedAbs, ref absIndex))
+                if (!FindInput(mapping, abs, capabilities.supportedAbs, ref absIndex, a => a.code))
                 {
                     EvdevLayoutFinder.LayoutMatchDebug($"- Missing abs {abs}");
                     return false;
@@ -386,8 +386,8 @@ namespace HIDrogen.Devices.LowLevel
                 var absX = input_abs_code.ABS_HAT0X + (hat * 2);
                 var absY = input_abs_code.ABS_HAT0Y + (hat * 2);
 
-                if (FindInput(mapping, absX, capabilities.supportedAbs, ref absIndex) &&
-                    FindInput(mapping, absY, capabilities.supportedAbs, ref absIndex))
+                if (FindInput(mapping, absX, capabilities.supportedAbs, ref absIndex, a => a.code) &&
+                    FindInput(mapping, absY, capabilities.supportedAbs, ref absIndex, a => a.code))
                 {
                     // present
                     continue;
@@ -415,7 +415,7 @@ namespace HIDrogen.Devices.LowLevel
             foreach (var p in m_AbsButtons)
             {
                 var (abs, (mapping, options)) = (p.Key, p.Value);
-                if (!FindInput(mapping, abs, capabilities.supportedAbs, ref absIndex))
+                if (!FindInput(mapping, abs, capabilities.supportedAbs, ref absIndex, a => a.code))
                 {
                     EvdevLayoutFinder.LayoutMatchDebug($"- Missing abs {abs}");
                     return false;
@@ -426,7 +426,7 @@ namespace HIDrogen.Devices.LowLevel
             foreach (var p in m_AbsSticks)
             {
                 var (abs, (mapping, options)) = (p.Key, p.Value);
-                if (!FindInput(mapping, abs, capabilities.supportedAbs, ref absIndex))
+                if (!FindInput(mapping, abs, capabilities.supportedAbs, ref absIndex, a => a.code))
                 {
                     EvdevLayoutFinder.LayoutMatchDebug($"- Missing abs {abs}");
                     return false;
