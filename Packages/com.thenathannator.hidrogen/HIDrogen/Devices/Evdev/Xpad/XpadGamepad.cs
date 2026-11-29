@@ -18,7 +18,9 @@ namespace HIDrogen.Devices
             var mappings = new EvdevDeviceMapping()
                 .WithKey(input_key_code.BTN_START, (StartButton, DisplayMenu))
                 .WithKey(input_key_code.BTN_SELECT, (SelectButton, DisplayView))
-                .WithKey(input_key_code.BTN_MODE, (SystemButton, DisplayGuide))
+                // We ignore these in case other software is listening for them
+                .WithIgnoredKey(input_key_code.BTN_MODE) // System
+                .WithIgnoredKey(input_key_code.KEY_RECORD) // Share
 
                 .WithKey(input_key_code_alt.BTN_A, (ButtonSouth, DisplayA))
                 .WithKey(input_key_code_alt.BTN_B, (ButtonEast, DisplayB))
@@ -36,6 +38,10 @@ namespace HIDrogen.Devices
                 .WithStick(input_abs_code.ABS_RX, (RightStick, DisplayRightStick))
                 .WithKey(input_key_code.BTN_THUMB_L, (LeftStickPress, DisplayLeftStickPress))
                 .WithKey(input_key_code.BTN_THUMB_R, (RightStickPress, DisplayRightStickPress))
+
+                // Gamepad spec specifies this for controllers which can switch between multiple profiles
+                // We ignore it since it's not feasible to handle within the input system
+                .WithIgnoredAbs(input_abs_code.ABS_PROFILE)
 
                 // xpad reports individual d-pad directions under TRIGGER_HAPPY,
                 // regardless of if the regular inputs are mapped as hat axes

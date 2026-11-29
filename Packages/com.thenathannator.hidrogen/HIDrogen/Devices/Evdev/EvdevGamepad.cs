@@ -44,6 +44,9 @@ namespace HIDrogen.Devices
             var baseMappings = new EvdevDeviceMapping()
                 .WithKey(input_key_code.BTN_START, StartButton)
                 .WithKey(input_key_code.BTN_SELECT, SelectButton)
+                // We ignore these in case other software is listening for them
+                .WithIgnoredKey(input_key_code.BTN_MODE) // System
+                .WithIgnoredKey(input_key_code.KEY_RECORD) // Share
 
                 .WithKey(input_key_code.BTN_SOUTH, ButtonSouth)
                 .WithKey(input_key_code.BTN_EAST, ButtonEast)
@@ -55,7 +58,11 @@ namespace HIDrogen.Devices
                 .WithStick(input_abs_code.ABS_X, LeftStick)
                 .WithStick(input_abs_code.ABS_RX, RightStick)
                 .WithKey(input_key_code.BTN_THUMB_L, LeftStickPress)
-                .WithKey(input_key_code.BTN_THUMB_R, RightStickPress);
+                .WithKey(input_key_code.BTN_THUMB_R, RightStickPress)
+
+                // Gamepad spec specifies this for controllers which can switch between multiple profiles
+                // We ignore it since it's not feasible to handle within the input system
+                .WithIgnoredAbs(input_abs_code.ABS_PROFILE);
 
             // Fully digital
             EvdevLayoutFinder.RegisterLayout<EvdevGamepad>(

@@ -22,7 +22,8 @@ namespace HIDrogen.Devices
                 new EvdevDeviceMapping()
                     .WithKey(input_key_code.BTN_START, (StartButton, DisplayStart))
                     .WithKey(input_key_code.BTN_SELECT, (SelectButton, DisplaySelect))
-                    .WithKey(input_key_code.BTN_MODE, (SystemButton, DisplaySystem))
+                    .WithOptionalKey(input_key_code.BTN_MODE, (SystemButton, DisplaySystem))
+                    .WithOptionalKey(input_key_code.KEY_RECORD, (ShareButton, DisplayShare))
 
                     .WithKey(input_key_code_alt.BTN_A, (ButtonSouth, DisplayA))
                     .WithKey(input_key_code_alt.BTN_B, (ButtonEast, DisplayB))

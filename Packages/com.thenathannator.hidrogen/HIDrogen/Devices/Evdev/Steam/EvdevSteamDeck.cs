@@ -21,8 +21,9 @@ namespace HIDrogen.Devices
             var mappings = new EvdevDeviceMapping()
                 .WithKey(input_key_code.BTN_START, (StartButton, DisplayStart))
                 .WithKey(input_key_code.BTN_SELECT, (SelectButton, DisplaySelect))
-                .WithKey(input_key_code.BTN_MODE, (SystemButton, DisplaySteam))
-                .WithKey(input_key_code.BTN_BASE, (ShareButton, DisplayQuickAccess))
+                // We ignore these in case other software is listening for them
+                .WithIgnoredKey(input_key_code.BTN_MODE) // Steam button
+                .WithIgnoredKey(input_key_code.BTN_BASE) // Quick Access button
 
                 .WithKey(input_key_code_alt.BTN_A, (ButtonSouth, DisplayA))
                 .WithKey(input_key_code_alt.BTN_B, (ButtonEast, DisplayB))
