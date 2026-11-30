@@ -163,9 +163,10 @@ namespace HIDrogen.Devices.LowLevel
                     match += predicateMatch;
                 }
 
-                if (match > bestMatch &&
-                    (bestMatchIndex < 0 ||
-                    registration.layoutName != s_Registry[bestMatchIndex].layoutName ||
+                if (match > bestMatch ||
+                    // Higher-priority registrations for the same layout win
+                    (bestMatchIndex >= 0 &&
+                    registration.layoutName == s_Registry[bestMatchIndex].layoutName &&
                     registration.priority > bestPriority))
                 {
                     LayoutMatchDebug($"- New best match (score {match}, priority {registration.priority})");
