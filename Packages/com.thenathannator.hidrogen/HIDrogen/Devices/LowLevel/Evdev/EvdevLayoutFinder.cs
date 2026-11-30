@@ -124,12 +124,6 @@ namespace HIDrogen.Devices.LowLevel
                 return null;
             }
 
-            if (capabilities.vendorId == 0 && capabilities.productId == 0)
-            {
-                LayoutMatchDebug("No hardware IDs, skipping");
-                return null;
-            }
-
             int bestMatchIndex = -1;
             float bestMatch = 0;
             int bestPriority = int.MinValue;
