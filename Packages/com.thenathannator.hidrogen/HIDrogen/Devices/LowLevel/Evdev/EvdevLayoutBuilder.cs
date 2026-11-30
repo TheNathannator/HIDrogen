@@ -968,8 +968,17 @@ namespace HIDrogen.Devices.LowLevel
                 case input_key_code.BTN_WEST: return "btnB";
                 case input_key_code.BTN_NORTH: return "btnX";
                 case input_key_code.BTN_EAST: return "btnY";
-                default: return ToCamelCase(key.ToString());
             }
+
+            string name = key.ToString();
+
+            if (int.TryParse(name, out _))
+            {
+                // Undefined key code
+                return $"key{name}";
+            }
+
+            return ToCamelCase(name);
         }
 
         private static string ToDisplayName(input_key_code key)
@@ -981,18 +990,43 @@ namespace HIDrogen.Devices.LowLevel
                 case input_key_code.BTN_WEST: return "B Button";
                 case input_key_code.BTN_NORTH: return "X Button";
                 case input_key_code.BTN_EAST: return "Y Button";
-                default: return ToDisplayName(key.ToString(), s_KeyDisplayNameFixes);
             }
+
+            string name = key.ToString();
+
+            if (int.TryParse(name, out _))
+            {
+                // Undefined key code
+                return $"Key {name}";
+            }
+
+            return ToDisplayName(name, s_KeyDisplayNameFixes);
         }
 
         private static string ToControlPath(input_abs_code abs)
         {
-            return ToCamelCase(abs.ToString());
+            string name = abs.ToString();
+
+            if (int.TryParse(name, out _))
+            {
+                // Undefined abs code
+                return $"abs{name}";
+            }
+
+            return ToCamelCase(name);
         }
 
         private static string ToDisplayName(input_abs_code abs)
         {
-            return ToDisplayName(abs.ToString(), s_AbsDisplayNameFixes);
+            string name = abs.ToString();
+
+            if (int.TryParse(name, out _))
+            {
+                // Undefined abs code
+                return $"Abs {name}";
+            }
+
+            return ToDisplayName(name, s_AbsDisplayNameFixes);
         }
 
         private static string ToCamelCase(string name)
