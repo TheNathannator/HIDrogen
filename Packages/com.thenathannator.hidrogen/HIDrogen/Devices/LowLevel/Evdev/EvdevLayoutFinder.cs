@@ -86,9 +86,16 @@ namespace HIDrogen.Devices.LowLevel
             public bool isStatic;
         }
 
+        private struct BannedDevice
+        {
+            public InputDeviceMatcher matcher;
+            public EvdevLayoutMatchPredicate predicate;
+        }
+
         private static readonly StringBuilder s_StringBuilder = new StringBuilder();
 
         private static readonly List<RegisteredLayout> s_Registry = new List<RegisteredLayout>();
+        private static readonly List<BannedDevice> s_BanRegistry = new List<BannedDevice>();
 #endif
 
         internal static void Initialize()
@@ -111,8 +118,6 @@ namespace HIDrogen.Devices.LowLevel
                 return null;
             }
 
-            LayoutMatchDebug($"Finding layout for {description.ToJson()}");
-            
             EvdevCapabilities capabilities;
             try
             {
@@ -123,6 +128,18 @@ namespace HIDrogen.Devices.LowLevel
                 Logging.Exception("Failed to parse capabilities from evdev device", ex);
                 return null;
             }
+
+            foreach (var ban in s_BanRegistry)
+            {
+                if (ban.matcher.MatchPercentage(description) > 0 &&
+                    (ban.predicate == null || ban.predicate(capabilities) > 0))
+                {
+                    LayoutMatchDebug($"Device is banned: {description}");
+                    return null;
+                }
+            }
+
+            LayoutMatchDebug($"Finding layout for {description.ToJson()}");
 
             int bestMatchIndex = -1;
             float bestMatch = 0;
@@ -305,6 +322,20 @@ namespace HIDrogen.Devices.LowLevel
                 predicate = predicate,
                 priority = priority,
                 isStatic = true,
+            });
+#endif
+        }
+
+        public static void BanDevice(
+            EvdevDeviceMatcher matcher,
+            EvdevLayoutMatchPredicate predicate = null
+        )
+        {
+#if UNITY_STANDALONE_LINUX
+            s_BanRegistry.Add(new BannedDevice()
+            {
+                matcher = matcher.ToMatcher(),
+                predicate = predicate,
             });
 #endif
         }

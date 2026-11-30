@@ -26,6 +26,9 @@ namespace HIDrogen
 
             // Xpad
             XpadGamepad.Initialize();
+
+            // Wiimote
+            EvdevWiimote.Initialize();
         }
     }
 }
