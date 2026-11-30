@@ -17,14 +17,12 @@ namespace HIDrogen
 
             // Fallback device layouts
             EvdevJoystick.Initialize();
-            EvdevGamepad.Initialize();
 
-            // Steam
+            // Gamepads
+            EvdevGamepad.Initialize();
             EvdevSteamControllerV1.Initialize();
             EvdevSteamControllerV2.Initialize();
             EvdevSteamDeck.Initialize();
-
-            // Xpad
             XpadGamepad.Initialize();
 
             // Wiimote
