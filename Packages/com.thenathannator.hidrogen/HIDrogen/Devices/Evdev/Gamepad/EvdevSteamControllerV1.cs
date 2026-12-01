@@ -70,20 +70,28 @@ namespace HIDrogen.Devices
             // Steam Controller v1 (wired)
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV1>(
                 gripMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1102)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1102)
             );
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV1>(
                 triggerHappyMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1102)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1102)
             );
             // Steam Controller v1 (BLE)
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV1>(
                 gripMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1142)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1142)
             );
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV1>(
                 triggerHappyMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1142)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1142)
             );
         }
     }

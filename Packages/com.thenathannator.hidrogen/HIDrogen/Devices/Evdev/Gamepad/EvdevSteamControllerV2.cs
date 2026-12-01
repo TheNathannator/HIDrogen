@@ -65,41 +65,57 @@ namespace HIDrogen.Devices
             // Steam Controller v2 (Ibex) (wired)
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV2>(
                 gripMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1302)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1302)
             );
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV2>(
                 triggerHappyMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1302)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1302)
             );
 
             // Steam Controller v2 (Ibex) (BLE)
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV2>(
                 gripMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1303)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1303)
             );
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV2>(
                 triggerHappyMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1303)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1303)
             );
 
             // Steam Controller v2 puck (Proteus)
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV2>(
                 gripMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1304)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1304)
             );
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV2>(
                 triggerHappyMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1304)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1304)
             );
 
             // Steam Machine internal receiver (Nereid)
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV2>(
                 gripMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1305)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1305)
             );
             EvdevLayoutFinder.RegisterLayout<EvdevSteamControllerV2>(
                 triggerHappyMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1305)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1305)
             );
         }
     }

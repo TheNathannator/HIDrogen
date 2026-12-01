@@ -54,6 +54,7 @@ namespace HIDrogen.Devices.LowLevel
         public static readonly FourCC InputFormat = new FourCC('E', 'V', 'D', 'V');
 
         public const string DriverHidGeneric = "hid-generic";
+        public const string DriverHidSteam = "hid-steam";
         public const string DriverPlaystation = "playstation";
         public const string DriverSony = "sony";
         public const string DriverWiimote = "wiimote";

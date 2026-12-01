@@ -65,11 +65,15 @@ namespace HIDrogen.Devices
             // Steam Deck internal gamepad
             EvdevLayoutFinder.RegisterLayout<EvdevSteamDeck>(
                 gripMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1205)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1205)
             );
             EvdevLayoutFinder.RegisterLayout<EvdevSteamDeck>(
                 triggerHappyMappings,
-                new EvdevDeviceMatcher().WithHardwareIds(0x28DE, 0x1205)
+                new EvdevDeviceMatcher()
+                    .WithDriver(EvdevDefinitions.DriverHidSteam)
+                    .WithHardwareIds(0x28DE, 0x1205)
             );
         }
     }
