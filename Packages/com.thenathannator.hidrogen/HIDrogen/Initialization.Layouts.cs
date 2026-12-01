@@ -23,6 +23,7 @@ namespace HIDrogen
             EvdevSteamControllerV1.Initialize();
             EvdevSteamControllerV2.Initialize();
             EvdevSteamDeck.Initialize();
+            EvdevSwitchProController_Hid.Initialize();
             XpadGamepad.Initialize();
 
             // Wiimote

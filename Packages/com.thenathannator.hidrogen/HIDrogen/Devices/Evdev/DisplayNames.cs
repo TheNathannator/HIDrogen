@@ -12,6 +12,8 @@ namespace HIDrogen.Devices
         public const string DisplayView = "View";
         public const string DisplayGuide = "Guide";
 
+        public const string DisplayPlus = "Plus";
+        public const string DisplayMinus = "Minus";
         public const string DisplayHome = "Home";
         public const string DisplayCapture = "Capture";
 
@@ -40,10 +42,26 @@ namespace HIDrogen.Devices
         public const string DisplayLeftBumper = "Left Bumper";
         public const string DisplayRightBumper = "Right Bumper";
 
+        public const string DisplayL1 = "L1";
+        public const string DisplayR1 = "R1";
+
+        public const string DisplayL = "L";
+        public const string DisplayR = "R";
+        #endregion
+
+        #region Triggers
         public const string DisplayLeftTrigger = "Left Trigger";
         public const string DisplayRightTrigger = "Right Trigger";
         public const string DisplayLeftTriggerPress = "Left Trigger Press";
         public const string DisplayRightTriggerPress = "Right Trigger Press";
+
+        public const string DisplayL2 = "L2";
+        public const string DisplayR2 = "R2";
+        public const string DisplayL2Press = "L2 Press";
+        public const string DisplayR2Press = "R2 Press";
+
+        public const string DisplayZL = "ZL";
+        public const string DisplayZR = "ZR";
         #endregion
 
         #region Sticks
@@ -52,8 +70,10 @@ namespace HIDrogen.Devices
         public const string DisplayLeftStickPress = "Left Stick Press";
         public const string DisplayRightStickPress = "Right Stick Press";
 
-        public const string DisplayL2Press = "L2 Press";
-        public const string DisplayR2Press = "R2 Press";
+        public const string DisplayL3 = "L3";
+        public const string DisplayR3 = "R3";
+        public const string DisplayL3Press = "L3 Press";
+        public const string DisplayR3Press = "R3 Press";
         #endregion
 
         #region Touch
@@ -75,15 +95,7 @@ namespace HIDrogen.Devices
         public const string DisplayRightPaddle1 = "Right Paddle 1";
         public const string DisplayLeftPaddle2 = "Left Paddle 2";
         public const string DisplayRightPaddle2 = "Right Paddle 2";
-        #endregion
 
-        #region Generic
-        public const string DisplayL1 = "L1";
-        public const string DisplayR1 = "R1";
-        public const string DisplayL2 = "L2";
-        public const string DisplayR2 = "R2";
-        public const string DisplayL3 = "L3";
-        public const string DisplayR3 = "R3";
         public const string DisplayL4 = "L4";
         public const string DisplayR4 = "R4";
         public const string DisplayL5 = "L5";
