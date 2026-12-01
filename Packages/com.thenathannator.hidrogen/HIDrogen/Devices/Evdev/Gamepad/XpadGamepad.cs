@@ -70,6 +70,8 @@ namespace HIDrogen.Devices
                 new EvdevDeviceMatcher()
                     .WithDriver(EvdevDefinitions.DriverXpad)
             );
+
+            // Steam virtual gamepads are also covered by this layout
             EvdevLayoutFinder.RegisterLayout<XpadGamepad>(
                 mappings,
                 new EvdevDeviceMatcher()
