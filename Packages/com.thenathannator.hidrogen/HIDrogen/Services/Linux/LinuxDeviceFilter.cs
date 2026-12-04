@@ -364,6 +364,10 @@ namespace HIDrogen.Backend.Linux
             XInputDeviceSubType.ProGuitar,
         };
 
+        // Dynamic ignore lists which are configurable via environment variable
+
+        private readonly HashSet<uint> m_IgnoredHwids = new HashSet<uint>();
+
         private static uint HWID(ushort vendorId, ushort productId)
         {
             return (uint)((vendorId << 16) | productId);
@@ -375,6 +379,11 @@ namespace HIDrogen.Backend.Linux
 
         void ICustomInputService.Start()
         {
+            // Steam will set this environment variable on games that it launches
+            // to signify which devices are being handled by Steam Input
+            LoadHwidList(m_IgnoredHwids, Environment.GetEnvironmentVariable("SDL_GAMECONTROLLER_IGNORE_DEVICES"));
+
+            // SDL also supports SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT; it is omitted here for simplicity
         }
 
         void ICustomInputService.Stop()
@@ -383,6 +392,54 @@ namespace HIDrogen.Backend.Linux
 
         void ICustomInputService.Update()
         {
+        }
+
+        private void LoadHwidList(HashSet<uint> list, string hint)
+        {
+            list.Clear();
+
+            if (string.IsNullOrEmpty(hint))
+            {
+                return;
+            }
+
+            if (hint.StartsWith("@"))
+            {
+                hint = File.ReadAllText(hint.Substring(1));
+            }
+
+            // List is provided as a comma-separated string
+            // 0x28de/0x1002,0x28de/0x1003,0x28de/0x1071,0x28de/0x1052,0x28de/0x1042,...
+
+            void ParseHwid(int startIndex, int endIndex)
+            {
+                int separator = hint.IndexOf('/', startIndex, endIndex - startIndex);
+                if (separator < 0)
+                {
+                    // something's not right here, skip
+                    return;
+                }
+
+                string vidStr = hint.Substring(startIndex, separator);
+                string pidStr = hint.Substring(separator + 1, endIndex);
+                if (NumberUtils.TryParseHexU32(vidStr, out uint vid) && NumberUtils.TryParseHexU32(pidStr, out uint pid))
+                {
+                    list.Add(HWID((ushort)vid, (ushort)pid));
+                }
+            }
+
+            char[] delimiters = { '/', '\n' };
+
+            int index = 0;
+            int nextIndex;
+            while ((nextIndex = hint.IndexOfAny(delimiters, index)) >= 0)
+            {
+                ParseHwid(index, nextIndex);
+                index = nextIndex + 1;
+            }
+
+            // Handle final entry
+            ParseHwid(index, hint.Length);
         }
 
         public bool IsDeviceAllowed(in LinuxDeviceInfo deviceInfo)
@@ -495,6 +552,12 @@ namespace HIDrogen.Backend.Linux
                         return false;
                     }
                 }
+            }
+
+            // External ignores
+            if (m_IgnoredHwids.Contains(hwid))
+            {
+                return false;
             }
 
             return true;
