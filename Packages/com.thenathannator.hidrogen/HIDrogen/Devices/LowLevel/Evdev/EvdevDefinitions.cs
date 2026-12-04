@@ -7,6 +7,23 @@ namespace HIDrogen.Devices.LowLevel
 {
     // Intentionally public and not platform guarded, for other packages to reference.
 
+    public enum EvdevSteamDeviceType
+    {
+        Unknown,
+        Standard,
+        Xbox360,
+        XboxOne,
+        PS3,
+        PS4,
+        PS5,
+        SwitchPro,
+        JoyconLeft,
+        JoyconRight,
+        JoyconPair,
+        Gamecube,
+        Steam,
+    }
+
     [Serializable]
     public struct EvdevSupportedAbs
     {
@@ -26,8 +43,11 @@ namespace HIDrogen.Devices.LowLevel
         // TODO: Not the biggest fan of stuffing device-specific data in here
         // But, there's also not really any harm in doing so... just feels hacky
         public byte xusbSubtype;
+
         public byte santrollerSubtype;
         public byte santrollerCapabilities;
+
+        public EvdevSteamDeviceType steamDeviceType;
 
         public input_key_code[] supportedKeys;
         public EvdevSupportedAbs[] supportedAbs;
@@ -42,7 +62,8 @@ namespace HIDrogen.Devices.LowLevel
                 .WithCapability("productId", productId)
                 .WithCapability("xusbSubtype", (int)xusbSubtype)
                 .WithCapability("santrollerSubtype", (int)santrollerSubtype)
-                .WithCapability("santrollerCapabilities", (int)santrollerCapabilities);
+                .WithCapability("santrollerCapabilities", (int)santrollerCapabilities)
+                .WithCapability("steamDeviceType", (int)steamDeviceType);
 
             // Supported inputs are not matched against for simplicity
         }
