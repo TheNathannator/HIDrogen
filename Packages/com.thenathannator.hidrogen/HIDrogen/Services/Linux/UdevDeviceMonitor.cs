@@ -230,14 +230,12 @@ namespace HIDrogen.Services.Linux
             //     return;
             // }
 
-            var hidraw = BackendManager.TryGetBackend<HidRawBackend>();
-            if (hidraw != null && hidraw.ProbeDeviceAdd(m_Context, device))
+            if (TryProbeAdd<HidRawBackend>(device))
             {
                 return;
             }
 
-            var evdev = BackendManager.TryGetBackend<EvdevBackend>();
-            if (evdev != null && evdev.ProbeDeviceAdd(m_Context, device))
+            if (TryProbeAdd<EvdevBackend>(device))
             {
                 return;
             }
@@ -245,9 +243,45 @@ namespace HIDrogen.Services.Linux
 
         private void OnDeviceRemoved(udev_device device)
         {
-            // BackendManager.TryGetBackend<UsbManager>()?.ProbeDeviceRemove(m_Context, device); // TODO
-            BackendManager.TryGetBackend<HidRawBackend>()?.ProbeDeviceRemove(m_Context, device);
-            BackendManager.TryGetBackend<EvdevBackend>()?.ProbeDeviceRemove(m_Context, device);
+            // TryProbeRemove<UsbManager>(device); // TODO
+            TryProbeRemove<HidRawBackend>(device);
+            TryProbeRemove<EvdevBackend>(device);
+        }
+
+        private bool TryProbeAdd<TBackend>(udev_device device)
+            where TBackend : ICustomInputBackend, IUdevBackend
+        {
+            try
+            {
+                var backend = BackendManager.TryGetBackend<TBackend>();
+                if (backend != null)
+                {
+                    return backend.ProbeDeviceAdd(m_Context, device);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logging.Exception($"Failed to probe addition for {typeof(TBackend).Name}", ex);
+            }
+
+            return false;
+        }
+
+        private void TryProbeRemove<TBackend>(udev_device device)
+            where TBackend : ICustomInputBackend, IUdevBackend
+        {
+            try
+            {
+                var backend = BackendManager.TryGetBackend<TBackend>();
+                if (backend != null)
+                {
+                    backend.ProbeDeviceRemove(m_Context, device);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logging.Exception($"Failed to probe removal for {typeof(TBackend).Name}", ex);
+            }
         }
     }
 }
