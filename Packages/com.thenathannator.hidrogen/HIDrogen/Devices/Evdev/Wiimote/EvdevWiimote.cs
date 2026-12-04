@@ -22,31 +22,6 @@ namespace HIDrogen.Devices
 
         internal static void Initialize()
         {
-            // Ban accelerometer and IR
-
-            // Nintendo Wii Remote
-            EvdevLayoutFinder.BanDevice(
-                new EvdevDeviceMatcher()
-                    .WithHardwareIds(VendorId, ProductId)
-                    .WithProduct("Nintendo Wii Remote Accelerometer")
-            );
-            EvdevLayoutFinder.BanDevice(
-                new EvdevDeviceMatcher()
-                    .WithHardwareIds(VendorId, ProductId)
-                    .WithProduct("Nintendo Wii Remote IR")
-            );
-
-            // Nintendo Wii Remote (Wii MotionPlus Inside)
-            EvdevLayoutFinder.BanDevice(
-                new EvdevDeviceMatcher()
-                    .WithHardwareIds(VendorId, ProductId2)
-                    .WithProduct("Nintendo Wii Remote Accelerometer")
-            );
-            EvdevLayoutFinder.BanDevice(
-                new EvdevDeviceMatcher()
-                    .WithHardwareIds(VendorId, ProductId2)
-                    .WithProduct("Nintendo Wii Remote IR")
-            );
         }
     }
 }

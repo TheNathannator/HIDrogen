@@ -21,17 +21,6 @@ namespace HIDrogen.Backend.Linux
     internal class HidRawBackend : CustomInputBackend<HidRawDevice, HidRawBackend.AddContext>,
         IUdevBackend
     {
-        private struct DeviceInfo
-        {
-            public string manufacturer;
-            public string product;
-            public string serial;
-
-            public ushort vendorId;
-            public ushort productId;
-            public ushort revision;
-        }
-
         internal struct AddContext : IDisposable
         {
             public string syspath;
@@ -196,6 +185,7 @@ namespace HIDrogen.Backend.Linux
                 }
 
                 if (!CollectDeviceInfo(udev, hidraw, out var deviceInfo) ||
+                    !IsDeviceAllowed(udev, hidraw, deviceInfo) ||
                     !ParseReportDescriptor(hidraw, out var descriptor))
                 {
                     return false;
@@ -290,12 +280,31 @@ namespace HIDrogen.Backend.Linux
             }
         }
 
-        private static bool CollectDeviceInfo(udev_context udev, udev_device hidraw, out DeviceInfo deviceInfo)
+        private static bool IsDeviceAllowed(
+            udev_context udev,
+            udev_device hidraw,
+            in LinuxDeviceInfo deviceInfo
+        )
+        {
+            var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
+            if (filter != null && !filter.IsDeviceAllowed(deviceInfo))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool CollectDeviceInfo(
+            udev_context udev,
+            udev_device hidraw,
+            out LinuxDeviceInfo deviceInfo
+        )
         {
             // Heavily referenced from hidapi, as it is a time-tested implementation
             // and I don't know enough about Linux device properties to derive all of this myself
 
-            deviceInfo = new DeviceInfo();
+            deviceInfo = new LinuxDeviceInfo();
 
             UTF8String hid_id;
             using (var hidRoot = hidraw.get_parent_with_subsystem_devtype(Udev.SubsystemHid, null))
@@ -362,7 +371,7 @@ namespace HIDrogen.Backend.Linux
         private static void FixupUsbInfo(
             udev_context udev,
             udev_device hidraw,
-            ref DeviceInfo deviceInfo
+            ref LinuxDeviceInfo deviceInfo
         )
         {
             using (var usb_device = hidraw.get_parent_with_subsystem_devtype(Udev.SubsystemUsb, Udev.DevtypeUsbDevice))
@@ -401,7 +410,7 @@ namespace HIDrogen.Backend.Linux
         private static void FixupBluetoothInfo(
             udev_context udev,
             udev_device hidraw,
-            ref DeviceInfo deviceInfo
+            ref LinuxDeviceInfo deviceInfo
         )
         {
             using (var input = FindSibling(udev, hidraw, Udev.SubsystemInput))
@@ -460,7 +469,7 @@ namespace HIDrogen.Backend.Linux
         }
 
         private static bool SplitCollection(
-            in DeviceInfo deviceInfo,
+            in LinuxDeviceInfo deviceInfo,
             in HID.HIDDeviceDescriptor rootDescriptor,
             int collectionIndex,
             out HID.HIDDeviceDescriptor collectionDescriptor

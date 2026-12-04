@@ -11,10 +11,12 @@ namespace HIDrogen
         {
             BackendManager.TryCreateBackend<EvdevBackend>();
             BackendManager.TryCreateBackend<HidRawBackend>();
+
+            BackendManager.TryCreateService<LinuxShim>();
+            BackendManager.TryCreateService<UdevDeviceMonitor>();
+            BackendManager.TryCreateService<LinuxDeviceFilter>();
             // TODO: Temporarily disabled until it can be integrated with UdevDeviceMonitor
             // BackendManager.TryCreateService<USBService>();
-            BackendManager.TryCreateService<UdevDeviceMonitor>();
-            BackendManager.TryCreateService<LinuxShim>();
         }
 
         static partial void PlatformUninitialize()

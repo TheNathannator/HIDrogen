@@ -1093,6 +1093,11 @@ namespace HIDrogen.Imports.Linux
         public const string DriverXpad = "xpad";
         public const string DriverXpadNoOne = "xpad-noone";
 
+        // xone has a separate driver for each GIP device class
+        public const string DriverXoneMadCatzStratocaster = "xone-gip-madcatz-strat";
+        public const string DriverXonePdpJaguar = "xone-gip-pdp-jaguar";
+        public const string DriverXoneMadCatzDrumkit = "xone-gip-madcatz-glam";
+
         public const string EventAdded = "add";
         public const string EventRemoved = "remove";
         #endregion

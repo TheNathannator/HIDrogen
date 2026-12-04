@@ -28,26 +28,6 @@ namespace HIDrogen.Backend.Linux
     internal partial class EvdevBackend : CustomInputBackend<EvdevBackendDevice, EvdevBackend.AddContext>,
         IUdevBackend
     {
-        private struct DeviceInfo
-        {
-            public string manufacturer;
-            public string product;
-            public string serial;
-            public string driver;
-
-            public input_bus_type busType;
-            public ushort vendorId;
-            public ushort productId;
-            public ushort revision;
-
-            public byte xusbSubtype;
-
-            public byte santrollerSubtype;
-            public byte santrollerCapabilities;
-
-            public EvdevSteamDeviceType steamDeviceType;
-        }
-
         internal struct AddContext : IDisposable
         {
             public string syspath;
@@ -136,7 +116,7 @@ namespace HIDrogen.Backend.Linux
                 return false;
             }
 
-            DeviceInfo deviceInfo;
+            LinuxDeviceInfo deviceInfo;
             EvdevCapabilities capabilities;
             using (var evdevFd = Fcntl.open(evdevPath, Fcntl.O_RDONLY | Fcntl.O_CLOEXEC))
             {
@@ -150,8 +130,8 @@ namespace HIDrogen.Backend.Linux
                     return false;
                 }
 
-                if (!IsDeviceAllowed(udev, device, evdevFd) ||
-                    !CollectDeviceInfo(udev, device, evdevFd, out deviceInfo) ||
+                if (!CollectDeviceInfo(udev, device, evdevFd, out deviceInfo) ||
+                    !IsDeviceAllowed(udev, device, evdevFd, deviceInfo) ||
                     !CreateEvdevCapabilities(udev, device, evdevFd, deviceInfo, out capabilities))
                 {
                     return false;
@@ -212,24 +192,36 @@ namespace HIDrogen.Backend.Linux
         private static bool IsDeviceAllowed(
             udev_context udev,
             udev_device evdev,
-            fd fd
+            fd fd,
+            in LinuxDeviceInfo deviceInfo
         )
         {
             // udev determines device classes for us via device proprties.
             // It handles various edge cases which would be very inconvenient to reimplement ourselves.
             // If this property is not set, assume the device is irrelevant and discard it.
             string hasJoystick = evdev.get_property_value("ID_INPUT_JOYSTICK").ToString();
-            return uint.TryParse(hasJoystick, out uint value) && value != 0;
+            if (!uint.TryParse(hasJoystick, out uint value) || value == 0)
+            {
+                return false;
+            }
+
+            var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
+            if (filter != null && !filter.IsDeviceAllowed(deviceInfo))
+            {
+                return false;
+            }
+
+            return false;
         }
 
         private static bool CollectDeviceInfo(
             udev_context udev,
             udev_device evdev,
             fd evdevFd,
-            out DeviceInfo deviceInfo
+            out LinuxDeviceInfo deviceInfo
         )
         {
-            deviceInfo = new DeviceInfo();
+            deviceInfo = new LinuxDeviceInfo();
 
             var inputIds = new input_id();
             if (Ioctl.ioctl(evdevFd, EVIOCGID, ref inputIds) < 0)
@@ -291,10 +283,9 @@ namespace HIDrogen.Backend.Linux
                 }
             }
 
-            if (deviceInfo.vendorId == 0x28DE && deviceInfo.productId == 0x11FF &&
-                !FixupSteamVirtualGamepadInfo(udev, evdev, evdevFd, ref deviceInfo))
+            if (LinuxDeviceFilter.IsSteamVirtualGamepad(deviceInfo))
             {
-                return false;
+                FixupSteamVirtualGamepadInfo(udev, evdev, evdevFd, ref deviceInfo);
             }
 
             return true;
@@ -354,7 +345,7 @@ namespace HIDrogen.Backend.Linux
             udev_context udev,
             udev_device evdev,
             fd evdevFd,
-            ref DeviceInfo deviceInfo
+            ref LinuxDeviceInfo deviceInfo
         )
         {
             using (var usb_device = evdev.get_parent_with_subsystem_devtype(Udev.SubsystemUsb, Udev.DevtypeUsbDevice))
@@ -510,7 +501,7 @@ namespace HIDrogen.Backend.Linux
             udev_context udev,
             udev_device evdev,
             fd evdevFd,
-            ref DeviceInfo deviceInfo
+            ref LinuxDeviceInfo deviceInfo
         )
         {
             // No general fixups to perform, so we go straight to device-specific ones
@@ -522,125 +513,31 @@ namespace HIDrogen.Backend.Linux
             }
         }
 
-        private static bool FixupSteamVirtualGamepadInfo(
+        private static void FixupSteamVirtualGamepadInfo(
             udev_context udev,
             udev_device evdev,
             fd evdevFd,
-            ref DeviceInfo deviceInfo
+            ref LinuxDeviceInfo deviceInfo
         )
         {
-            if (string.IsNullOrEmpty(deviceInfo.product))
+            if (LinuxDeviceFilter.LoadSteamVirtualGamepadInfo(
+                deviceInfo,
+                out string realProductName,
+                out _,
+                out _,
+                out var steamDeviceType
+            ))
             {
-                return false;
+                deviceInfo.product = realProductName;
+                deviceInfo.steamDeviceType = steamDeviceType;
             }
-
-            // "Microsoft X-Box 360 pad 0"
-            // SDL only looks for "pad " when getting the index
-            const string slotNumPrefix = "pad ";
-            int index = deviceInfo.product.IndexOf(slotNumPrefix);
-            if (index < 0)
-            {
-                return false;
-            }
-
-            index += slotNumPrefix.Length;
-            if (!NumberUtils.TryParseIntegerI32(deviceInfo.product.Substring(index), out int padNum))
-            {
-                return false;
-            }
-
-            // Steam stores info about the controller that backs each virtual gamepad in a file,
-            // and passes the path to that file to games via an environment variable
-            // Example file:
-            // [slot 0]
-            // name=Steam Controller
-            // VID=0x28de
-            // PID=0x1302
-            // handle=0x0004fa9961904bba
-            // type=steam
-            string infoPath = Environment.GetEnvironmentVariable("SteamVirtualGamepadInfo");
-            if (string.IsNullOrEmpty(infoPath))
-            {
-                return true;
-            }
-
-            using (var file = File.OpenText(infoPath))
-            {
-                string line;
-                while ((line = file.ReadLine()) != null)
-                {
-                    const string slotStart = "[slot ";
-                    const string slotEnd = "]";
-
-                    int startIndex = line.IndexOf(slotStart);
-                    int endIndex = line.IndexOf(slotEnd);
-                    if (startIndex < 0 || endIndex < 0)
-                    {
-                        continue;
-                    }
-                    startIndex += slotStart.Length;
-
-                    string numText = line.Substring(startIndex, endIndex);
-                    if (!NumberUtils.TryParseHexI32(numText, out int configNum) || configNum != padNum)
-                    {
-                        continue;
-                    }
-
-                    string originalProduct = deviceInfo.product;
-
-                    while ((line = file.ReadLine()) != null)
-                    {
-                        if (line.Contains(slotStart))
-                        {
-                            break;
-                        }
-
-                        int delimiterIndex = line.IndexOf('=');
-                        if (delimiterIndex < 0)
-                        {
-                            continue;
-                        }
-
-                        string key = line.Substring(0, delimiterIndex).Trim();
-                        string value = line.Substring(delimiterIndex + 1).Trim();
-                        switch (key)
-                        {
-                            case "name": deviceInfo.product = value; break;
-                            case "type":
-                            {
-                                switch (value)
-                                {
-                                    case "unknown": deviceInfo.steamDeviceType = EvdevSteamDeviceType.Unknown; break;
-                                    case "standard": deviceInfo.steamDeviceType = EvdevSteamDeviceType.Standard; break;
-                                    case "xbox360": deviceInfo.steamDeviceType = EvdevSteamDeviceType.Xbox360; break;
-                                    case "xboxone": deviceInfo.steamDeviceType = EvdevSteamDeviceType.XboxOne; break;
-                                    case "ps3": deviceInfo.steamDeviceType = EvdevSteamDeviceType.PS3; break;
-                                    case "ps4": deviceInfo.steamDeviceType = EvdevSteamDeviceType.PS4; break;
-                                    case "ps5": deviceInfo.steamDeviceType = EvdevSteamDeviceType.PS5; break;
-                                    case "switchpro": deviceInfo.steamDeviceType = EvdevSteamDeviceType.SwitchPro; break;
-                                    case "joyconleft": deviceInfo.steamDeviceType = EvdevSteamDeviceType.JoyconLeft; break;
-                                    case "joyconright": deviceInfo.steamDeviceType = EvdevSteamDeviceType.JoyconRight; break;
-                                    case "joyconpair": deviceInfo.steamDeviceType = EvdevSteamDeviceType.JoyconPair; break;
-                                    case "gamecube": deviceInfo.steamDeviceType = EvdevSteamDeviceType.Gamecube; break;
-                                    case "steam": deviceInfo.steamDeviceType = EvdevSteamDeviceType.Steam; break;
-                                }
-                                break;
-                            }
-                        }
-                    }
-
-                    return true;
-                }
-            }
-
-            return true;
         }
 
         private static unsafe bool CreateEvdevCapabilities(
             udev_context udev,
             udev_device evdev,
             fd fd,
-            DeviceInfo deviceInfo,
+            in LinuxDeviceInfo deviceInfo,
             out EvdevCapabilities capabilities
         )
         {

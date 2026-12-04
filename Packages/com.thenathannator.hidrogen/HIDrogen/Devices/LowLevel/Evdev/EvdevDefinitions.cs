@@ -7,23 +7,6 @@ namespace HIDrogen.Devices.LowLevel
 {
     // Intentionally public and not platform guarded, for other packages to reference.
 
-    public enum EvdevSteamDeviceType
-    {
-        Unknown,
-        Standard,
-        Xbox360,
-        XboxOne,
-        PS3,
-        PS4,
-        PS5,
-        SwitchPro,
-        JoyconLeft,
-        JoyconRight,
-        JoyconPair,
-        Gamecube,
-        Steam,
-    }
-
     [Serializable]
     public struct EvdevSupportedAbs
     {
@@ -47,7 +30,7 @@ namespace HIDrogen.Devices.LowLevel
         public byte santrollerSubtype;
         public byte santrollerCapabilities;
 
-        public EvdevSteamDeviceType steamDeviceType;
+        public SteamDeviceType steamDeviceType;
 
         public input_key_code[] supportedKeys;
         public EvdevSupportedAbs[] supportedAbs;
