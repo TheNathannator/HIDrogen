@@ -656,9 +656,25 @@ namespace HIDrogen.Backend.Linux
                         string value = line.Substring(delimiterIndex + 1).Trim();
                         switch (key)
                         {
-                            case "name": realDeviceName = value; break;
-                            case "VID": realVendorId = (ushort)NumberUtils.ParseHexU32(value); break;
-                            case "PID": realProductId = (ushort)NumberUtils.ParseHexU32(value); break;
+                            case "name":
+                            {
+                                // Skip device names that are unlocalized, e.g. "#controller_xbox360"
+                                if (!value.StartsWith("#"))
+                                {
+                                    realDeviceName = value;
+                                }
+                                break;
+                            }
+                            case "VID":
+                            {
+                                realVendorId = (ushort)NumberUtils.ParseHexU32(value);
+                                break;
+                            }
+                            case "PID":
+                            {
+                                realProductId = (ushort)NumberUtils.ParseHexU32(value);
+                                break;
+                            }
                             case "type":
                             {
                                 switch (value)
