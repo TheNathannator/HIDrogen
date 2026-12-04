@@ -116,6 +116,16 @@ namespace HIDrogen.Backend.Linux
                 return false;
             }
 
+            // udev determines device classes for us via device proprties.
+            // It handles various edge cases which would be very inconvenient to reimplement ourselves.
+            // If this property is not set, assume the device is irrelevant and discard it.
+            // Note that this property has false positives, so we perform additional filtering later.
+            string hasJoystick = device.get_property_value("ID_INPUT_JOYSTICK").ToString();
+            if (!uint.TryParse(hasJoystick, out uint value) || value == 0)
+            {
+                return false;
+            }
+
             LinuxDeviceInfo deviceInfo;
             EvdevCapabilities capabilities;
             using (var evdevFd = Fcntl.open(evdevPath, Fcntl.O_RDONLY | Fcntl.O_CLOEXEC))
@@ -130,8 +140,10 @@ namespace HIDrogen.Backend.Linux
                     return false;
                 }
 
+                var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
+
                 if (!CollectDeviceInfo(udev, device, evdevFd, out deviceInfo) ||
-                    !IsDeviceAllowed(udev, device, evdevFd, deviceInfo) ||
+                    (filter != null && !filter.IsDeviceAllowed(deviceInfo)) ||
                     !CreateEvdevCapabilities(udev, device, evdevFd, deviceInfo, out capabilities))
                 {
                     return false;
@@ -185,33 +197,6 @@ namespace HIDrogen.Backend.Linux
                 m_DevicesBySyspath.Remove(syspath);
                 Logging.Verbose($"evdev device {evdevPath} removed");
             }
-        }
-
-        // Filter out devices that are most definitely not relevant early on,
-        // to avoid going through the whole layout matching process just to not match anything.
-        private static bool IsDeviceAllowed(
-            udev_context udev,
-            udev_device evdev,
-            fd fd,
-            in LinuxDeviceInfo deviceInfo
-        )
-        {
-            // udev determines device classes for us via device proprties.
-            // It handles various edge cases which would be very inconvenient to reimplement ourselves.
-            // If this property is not set, assume the device is irrelevant and discard it.
-            string hasJoystick = evdev.get_property_value("ID_INPUT_JOYSTICK").ToString();
-            if (!uint.TryParse(hasJoystick, out uint value) || value == 0)
-            {
-                return false;
-            }
-
-            var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
-            if (filter != null && !filter.IsDeviceAllowed(deviceInfo))
-            {
-                return false;
-            }
-
-            return false;
         }
 
         private static bool CollectDeviceInfo(

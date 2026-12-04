@@ -184,8 +184,10 @@ namespace HIDrogen.Backend.Linux
                     }
                 }
 
+                var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
+
                 if (!CollectDeviceInfo(udev, hidraw, out var deviceInfo) ||
-                    !IsDeviceAllowed(udev, hidraw, deviceInfo) ||
+                    (filter != null && !filter.IsDeviceAllowed(deviceInfo)) ||
                     !ParseReportDescriptor(hidraw, out var descriptor))
                 {
                     return false;
@@ -278,21 +280,6 @@ namespace HIDrogen.Backend.Linux
 
                 return Udev.FindChildBySubsystem(udev, hidRoot, siblingSubsystem);
             }
-        }
-
-        private static bool IsDeviceAllowed(
-            udev_context udev,
-            udev_device hidraw,
-            in LinuxDeviceInfo deviceInfo
-        )
-        {
-            var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
-            if (filter != null && !filter.IsDeviceAllowed(deviceInfo))
-            {
-                return false;
-            }
-
-            return true;
         }
 
         private static bool CollectDeviceInfo(
