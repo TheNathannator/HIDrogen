@@ -30,7 +30,7 @@ namespace HIDrogen.Devices.LowLevel
         public byte santrollerSubtype;
         public byte santrollerCapabilities;
 
-        public SteamDeviceType steamDeviceType;
+        internal SteamDeviceType steamDeviceType;
 
         public input_key_code[] supportedKeys;
         public EvdevSupportedAbs[] supportedAbs;

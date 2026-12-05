@@ -1,8 +1,6 @@
 namespace HIDrogen.Devices.LowLevel
 {
-    // Intentionally public and not platform guarded, for other packages to reference.
-
-    public enum SteamDeviceType
+    internal enum SteamDeviceType
     {
         Unknown,
         Standard,

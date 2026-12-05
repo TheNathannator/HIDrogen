@@ -12,6 +12,9 @@ namespace HIDrogen.Devices
         public const string DisplayView = "View";
         public const string DisplayGuide = "Guide";
 
+        public const string DisplayOptions = "Options";
+        public const string DisplayPlaystation = "Playstation";
+
         public const string DisplayPlus = "Plus";
         public const string DisplayMinus = "Minus";
         public const string DisplayHome = "Home";
@@ -31,6 +34,11 @@ namespace HIDrogen.Devices
         public const string DisplayB = "B";
         public const string DisplayX = "X";
         public const string DisplayY = "Y";
+
+        public const string DisplayCross = "Cross";
+        public const string DisplayCircle = "Circle";
+        public const string DisplaySquare = "Square";
+        public const string DisplayTriangle = "Triangle";
 
         public const string DisplayDpad = "D-pad";
         #endregion

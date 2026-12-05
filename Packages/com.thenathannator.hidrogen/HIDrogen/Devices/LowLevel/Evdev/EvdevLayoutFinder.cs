@@ -67,6 +67,12 @@ namespace HIDrogen.Devices.LowLevel
             return this;
         }
 
+        internal EvdevDeviceMatcher WithSteamDeviceType(SteamDeviceType steamDeviceType)
+        {
+            m_Matcher = m_Matcher.WithCapability("steamDeviceType", (int)steamDeviceType);
+            return this;
+        }
+
         internal InputDeviceMatcher ToMatcher()
         {
             return m_Matcher.WithInterface(EvdevDefinitions.InterfaceName);
