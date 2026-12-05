@@ -26,7 +26,7 @@ namespace HIDrogen.Backend.Linux
     using static Evdev;
 
     internal partial class EvdevBackend : CustomInputBackend<EvdevBackendDevice, EvdevBackend.AddContext>,
-        IUdevBackend
+        IUdevProbe
     {
         internal struct AddContext : IDisposable
         {

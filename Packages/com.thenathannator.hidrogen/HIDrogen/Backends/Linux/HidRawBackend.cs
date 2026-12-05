@@ -19,7 +19,7 @@ using UnityEngine.InputSystem.Utilities;
 namespace HIDrogen.Backend.Linux
 {
     internal class HidRawBackend : CustomInputBackend<HidRawDevice, HidRawBackend.AddContext>,
-        IUdevBackend
+        IUdevProbe
     {
         internal struct AddContext : IDisposable
         {

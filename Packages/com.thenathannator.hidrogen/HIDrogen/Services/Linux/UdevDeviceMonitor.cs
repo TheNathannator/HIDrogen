@@ -8,7 +8,7 @@ using HIDrogen.Imports.Posix;
 
 namespace HIDrogen.Services.Linux
 {
-    internal interface IUdevBackend
+    internal interface IUdevProbe
     {
         bool ProbeDeviceAdd(udev_context udev, udev_device device);
         void ProbeDeviceRemove(udev_context udev, udev_device device);
@@ -230,18 +230,17 @@ namespace HIDrogen.Services.Linux
             // so we try each in sequence until one succeeds
 
             // TODO
-            // var usb = BackendManager.TryGetBackend<UsbManager>();
-            // if (usb.ProbeDeviceAdd(m_Context, device))
+            // if (TryProbeAdd(device, BackendManager.TryGetBackend<UsbManager>()))
             // {
             //     return;
             // }
 
-            if (TryProbeAdd<HidRawBackend>(device))
+            if (TryProbeAdd(device, BackendManager.TryGetBackend<HidRawBackend>()))
             {
                 return;
             }
 
-            if (TryProbeAdd<EvdevBackend>(device))
+            if (TryProbeAdd(device, BackendManager.TryGetBackend<EvdevBackend>()))
             {
                 return;
             }
@@ -249,44 +248,37 @@ namespace HIDrogen.Services.Linux
 
         private void OnDeviceRemoved(udev_device device)
         {
-            // TryProbeRemove<UsbManager>(device); // TODO
-            TryProbeRemove<HidRawBackend>(device);
-            TryProbeRemove<EvdevBackend>(device);
+            // TryProbeRemove(device, BackendManager.TryGetBackend<UsbManager>()); // TODO
+            TryProbeRemove(device, BackendManager.TryGetBackend<HidRawBackend>());
+            TryProbeRemove(device, BackendManager.TryGetBackend<EvdevBackend>());
         }
 
-        private bool TryProbeAdd<TBackend>(udev_device device)
-            where TBackend : ICustomInputBackend, IUdevBackend
+        private bool TryProbeAdd(udev_device device, IUdevProbe probe)
         {
             try
             {
-                var backend = BackendManager.TryGetBackend<TBackend>();
-                if (backend != null)
+                if (probe != null)
                 {
-                    return backend.ProbeDeviceAdd(m_Context, device);
+                    return probe.ProbeDeviceAdd(m_Context, device);
                 }
             }
             catch (Exception ex)
             {
-                Logging.Exception($"Failed to probe addition for {typeof(TBackend).Name}", ex);
+                Logging.Exception($"Failed to probe addition for {probe.GetType().Name}", ex);
             }
 
             return false;
         }
 
-        private void TryProbeRemove<TBackend>(udev_device device)
-            where TBackend : ICustomInputBackend, IUdevBackend
+        private void TryProbeRemove(udev_device device, IUdevProbe probe)
         {
             try
             {
-                var backend = BackendManager.TryGetBackend<TBackend>();
-                if (backend != null)
-                {
-                    backend.ProbeDeviceRemove(m_Context, device);
-                }
+                probe?.ProbeDeviceRemove(m_Context, device);
             }
             catch (Exception ex)
             {
-                Logging.Exception($"Failed to probe removal for {typeof(TBackend).Name}", ex);
+                Logging.Exception($"Failed to probe removal for {probe.GetType().Name}", ex);
             }
         }
     }
