@@ -121,7 +121,7 @@ namespace HIDrogen.Backend.Linux
             // If this property is not set, assume the device is irrelevant and discard it.
             // Note that this property has false positives, so we perform additional filtering later.
             string hasJoystick = device.get_property_value("ID_INPUT_JOYSTICK").ToString();
-            if (!uint.TryParse(hasJoystick, out uint value) || value == 0)
+            if (!NumberUtils.TryParseIntegerU32(hasJoystick, out uint value) || value == 0)
             {
                 return false;
             }
@@ -230,9 +230,9 @@ namespace HIDrogen.Backend.Linux
             // USB HID devices for example have bcdHID reported instead of bcdDevice
             // udev seems to smooth this over, so trust its judgement over evdev's
             var id_revision = evdev.get_property_value("ID_REVISION");
-            if (!id_revision.IsInvalid && NumberUtils.TryParseHexU32(id_revision.ToString(), out uint realRevision))
+            if (!id_revision.IsInvalid && NumberUtils.TryParseHexU16(id_revision.ToString(), out ushort realRevision))
             {
-                deviceInfo.revision = (ushort)realRevision;
+                deviceInfo.revision = realRevision;
             }
 
             // Retrieve device driver from parents

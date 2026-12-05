@@ -427,9 +427,9 @@ namespace HIDrogen.Backend.Linux
 
                 string vidStr = hint.Substring(startIndex, separator - startIndex);
                 string pidStr = hint.Substring(separator + 1, endIndex - (separator + 1));
-                if (NumberUtils.TryParseHexU32(vidStr, out uint vid) && NumberUtils.TryParseHexU32(pidStr, out uint pid))
+                if (NumberUtils.TryParseHexU16(vidStr, out ushort vid) && NumberUtils.TryParseHexU16(pidStr, out ushort pid))
                 {
-                    list.Add(HWID((ushort)vid, (ushort)pid));
+                    list.Add(HWID(vid, pid));
                 }
             }
 

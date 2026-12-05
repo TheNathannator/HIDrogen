@@ -972,7 +972,7 @@ namespace HIDrogen.Devices.LowLevel
 
             string name = key.ToString();
 
-            if (int.TryParse(name, out _))
+            if (NumberUtils.TryParseIntegerI32(name, out _))
             {
                 // Undefined key code
                 return $"key{name}";
@@ -994,7 +994,7 @@ namespace HIDrogen.Devices.LowLevel
 
             string name = key.ToString();
 
-            if (int.TryParse(name, out _))
+            if (NumberUtils.TryParseIntegerI32(name, out _))
             {
                 // Undefined key code
                 return $"Key {name}";
@@ -1007,7 +1007,7 @@ namespace HIDrogen.Devices.LowLevel
         {
             string name = abs.ToString();
 
-            if (int.TryParse(name, out _))
+            if (NumberUtils.TryParseIntegerI32(name, out _))
             {
                 // Undefined abs code
                 return $"abs{name}";
@@ -1020,7 +1020,7 @@ namespace HIDrogen.Devices.LowLevel
         {
             string name = abs.ToString();
 
-            if (int.TryParse(name, out _))
+            if (NumberUtils.TryParseIntegerI32(name, out _))
             {
                 // Undefined abs code
                 return $"Abs {name}";

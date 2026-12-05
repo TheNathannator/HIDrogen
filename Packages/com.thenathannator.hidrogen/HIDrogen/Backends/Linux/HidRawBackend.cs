@@ -315,7 +315,7 @@ namespace HIDrogen.Backend.Linux
                 deviceInfo.serial = hid_uniq.ToString();
                 if (!hid_firmware_version.IsInvalid)
                 {
-                    deviceInfo.revision = (ushort)NumberUtils.ParseHexU32(hid_firmware_version.ToString(), 0);
+                    deviceInfo.revision = NumberUtils.ParseHexU16(hid_firmware_version.ToString(), 0);
                 }
             }
 
@@ -325,8 +325,8 @@ namespace HIDrogen.Backend.Linux
             if (splits == null ||
                 splits.Length < 3 ||
                 !NumberUtils.TryParseHexU32(splits[0], out uint _busType) ||
-                !NumberUtils.TryParseHexU32(splits[1], out uint vendorId) ||
-                !NumberUtils.TryParseHexU32(splits[2], out uint productId)
+                !NumberUtils.TryParseHexU16(splits[1], out ushort vendorId) ||
+                !NumberUtils.TryParseHexU16(splits[2], out ushort productId)
             )
             {
                 Logging.Verbose($"Encountered malformed HID_ID {hid_id.ToString()}");
@@ -334,8 +334,8 @@ namespace HIDrogen.Backend.Linux
             }
 
             var busType = (input_bus_type)_busType;
-            deviceInfo.vendorId = (ushort)vendorId;
-            deviceInfo.productId = (ushort)productId;
+            deviceInfo.vendorId = vendorId;
+            deviceInfo.productId = productId;
 
             // Bus-specific information fixups
             switch (busType)
@@ -376,9 +376,9 @@ namespace HIDrogen.Backend.Linux
                 deviceInfo.product = usb_device.get_sysattr_value("product").ToString();
 
                 string bcdDevice = usb_device.get_sysattr_value("bcdDevice").ToString();
-                if (NumberUtils.TryParseHexU32(bcdDevice, out uint revision))
+                if (NumberUtils.TryParseHexU16(bcdDevice, out ushort revision))
                 {
-                    deviceInfo.revision = (ushort)revision;
+                    deviceInfo.revision = revision;
                 }
 
                 // Santroller 2
@@ -410,9 +410,9 @@ namespace HIDrogen.Backend.Linux
                 }
 
                 string id_version = input.get_sysattr_value("id/version").ToString();
-                if (NumberUtils.TryParseHexU32(id_version, out uint revision))
+                if (NumberUtils.TryParseHexU16(id_version, out ushort revision))
                 {
-                    deviceInfo.revision = (ushort)revision;
+                    deviceInfo.revision = revision;
                 }
             }
         }
