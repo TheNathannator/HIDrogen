@@ -13,8 +13,9 @@ namespace HIDrogen
             BackendManager.TryCreateBackend<HidRawBackend>();
 
             BackendManager.TryCreateService<LinuxShim>();
-            BackendManager.TryCreateService<UdevDeviceMonitor>();
             BackendManager.TryCreateService<LinuxDeviceFilter>();
+            BackendManager.TryCreateService<LinuxSteamManager>();
+            BackendManager.TryCreateService<UdevDeviceMonitor>();
             // TODO: Temporarily disabled until it can be integrated with UdevDeviceMonitor
             // BackendManager.TryCreateService<USBService>();
         }

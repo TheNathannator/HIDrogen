@@ -268,7 +268,7 @@ namespace HIDrogen.Backend.Linux
                 }
             }
 
-            if (LinuxDeviceFilter.IsSteamVirtualGamepad(deviceInfo))
+            if (LinuxSteamManager.IsVirtualController(deviceInfo.vendorId, deviceInfo.productId))
             {
                 FixupSteamVirtualGamepadInfo(udev, evdev, evdevFd, ref deviceInfo);
             }
@@ -505,16 +505,11 @@ namespace HIDrogen.Backend.Linux
             ref LinuxDeviceInfo deviceInfo
         )
         {
-            if (LinuxDeviceFilter.LoadSteamVirtualGamepadInfo(
-                deviceInfo,
-                out string realProductName,
-                out _,
-                out _,
-                out var steamDeviceType
-            ))
+            var steamManager = BackendManager.TryGetService<LinuxSteamManager>();
+            if (steamManager != null && steamManager.GetVirtualDeviceInfo(evdev, out var steamInfo))
             {
-                deviceInfo.product = realProductName;
-                deviceInfo.steamDeviceType = steamDeviceType;
+                deviceInfo.product = steamInfo.name;
+                deviceInfo.steamDeviceType = steamInfo.type;
             }
         }
 

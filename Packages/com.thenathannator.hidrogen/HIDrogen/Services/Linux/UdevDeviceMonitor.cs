@@ -21,6 +21,8 @@ namespace HIDrogen.Services.Linux
         private udev_monitor m_Monitor;
         private fd m_MonitorFd;
 
+        public udev_context udev => m_Context;
+
         public UdevDeviceMonitor()
         {
             m_Udev = new Udev();
@@ -223,11 +225,17 @@ namespace HIDrogen.Services.Linux
         private void OnDeviceAdded(udev_device device)
         {
             // Subsystems are prioritized in the following order:
-            // 1. USB (TODO)
-            // 2. hidraw
-            // 3. input (evdev)
+            // 1. Steam virtual controllers
+            // 2. USB (TODO)
+            // 3. hidraw
+            // 4. input (evdev)
             // Probing for one subsystem may fail due to things such as device permission issues,
             // so we try each in sequence until one succeeds
+
+            if (TryProbeAdd(device, BackendManager.TryGetService<LinuxSteamManager>()))
+            {
+                return;
+            }
 
             // TODO
             // if (TryProbeAdd(device, BackendManager.TryGetBackend<UsbManager>()))
@@ -248,6 +256,7 @@ namespace HIDrogen.Services.Linux
 
         private void OnDeviceRemoved(udev_device device)
         {
+            TryProbeRemove(device, BackendManager.TryGetService<LinuxSteamManager>());
             // TryProbeRemove(device, BackendManager.TryGetBackend<UsbManager>()); // TODO
             TryProbeRemove(device, BackendManager.TryGetBackend<HidRawBackend>());
             TryProbeRemove(device, BackendManager.TryGetBackend<EvdevBackend>());

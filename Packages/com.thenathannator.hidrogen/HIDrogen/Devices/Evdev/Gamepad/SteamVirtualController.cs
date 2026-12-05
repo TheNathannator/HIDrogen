@@ -13,8 +13,8 @@ namespace HIDrogen.Devices
     [InputControlLayout(hideInUI = true, displayName = "Steam Virtual Controller")]
     internal sealed class SteamVirtualController : Gamepad
     {
-        private const ushort kVendorId = 0x28DE;
-        private const ushort kProductId = 0x11FF;
+        public const ushort VendorId = 0x28DE;
+        public const ushort ProductId = 0x11FF;
 
         internal static void Initialize()
         {
@@ -88,7 +88,7 @@ namespace HIDrogen.Devices
             EvdevLayoutFinder.RegisterLayout<SteamVirtualController>(
                 xboxMappings,
                 new EvdevDeviceMatcher()
-                    .WithHardwareIds(kVendorId, kProductId)
+                    .WithHardwareIds(VendorId, ProductId)
             );
 
             // Device types
@@ -113,7 +113,7 @@ namespace HIDrogen.Devices
                 EvdevLayoutFinder.RegisterLayout<SteamVirtualController>(
                     mappings,
                     new EvdevDeviceMatcher()
-                        .WithHardwareIds(kVendorId, kProductId)
+                        .WithHardwareIds(VendorId, ProductId)
                         .WithSteamDeviceType(type),
                     settings: new EvdevLayoutSettings()
                     {
