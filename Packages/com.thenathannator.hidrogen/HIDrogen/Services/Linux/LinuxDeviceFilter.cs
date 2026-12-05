@@ -428,7 +428,7 @@ namespace HIDrogen.Backend.Linux
                 }
             }
 
-            char[] delimiters = { '/', '\n' };
+            char[] delimiters = { ',', '\n' };
 
             int index = 0;
             int nextIndex;
