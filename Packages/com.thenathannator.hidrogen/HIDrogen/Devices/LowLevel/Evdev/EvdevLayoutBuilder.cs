@@ -964,10 +964,10 @@ namespace HIDrogen.Devices.LowLevel
             switch (key)
             {
                 // Use ABCXYZ names for generic input mappings
-                case input_key_code.BTN_SOUTH: return "btnA";
-                case input_key_code.BTN_WEST: return "btnB";
-                case input_key_code.BTN_NORTH: return "btnX";
-                case input_key_code.BTN_EAST: return "btnY";
+                case input_key_code_alt.BTN_A: return "btnA";
+                case input_key_code_alt.BTN_B: return "btnB";
+                case input_key_code_alt.BTN_X: return "btnX";
+                case input_key_code_alt.BTN_Y: return "btnY";
             }
 
             string name = key.ToString();
@@ -986,10 +986,10 @@ namespace HIDrogen.Devices.LowLevel
             switch (key)
             {
                 // Use ABCXYZ names for generic input mappings
-                case input_key_code.BTN_SOUTH: return "A Button";
-                case input_key_code.BTN_WEST: return "B Button";
-                case input_key_code.BTN_NORTH: return "X Button";
-                case input_key_code.BTN_EAST: return "Y Button";
+                case input_key_code_alt.BTN_A: return "A Button";
+                case input_key_code_alt.BTN_B: return "B Button";
+                case input_key_code_alt.BTN_X: return "X Button";
+                case input_key_code_alt.BTN_Y: return "Y Button";
             }
 
             string name = key.ToString();
