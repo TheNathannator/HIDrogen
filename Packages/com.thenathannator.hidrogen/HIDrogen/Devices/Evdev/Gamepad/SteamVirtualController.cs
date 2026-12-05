@@ -92,29 +92,33 @@ namespace HIDrogen.Devices
             );
 
             // Device types
-            var deviceTypes = new (SteamDeviceType type, EvdevDeviceMapping mappings)[]
+            var deviceTypes = new (SteamDeviceType type, EvdevDeviceMapping mappings, string displayName)[]
             {
-                (SteamDeviceType.Unknown, xboxMappings),
-                (SteamDeviceType.Standard, xboxMappings),
-                (SteamDeviceType.Xbox360, xboxMappings),
-                (SteamDeviceType.XboxOne, xboxMappings),
-                (SteamDeviceType.PS3, psMappings),
-                (SteamDeviceType.PS4, psMappings),
-                (SteamDeviceType.PS5, psMappings),
-                (SteamDeviceType.SwitchPro, switchMappings),
-                (SteamDeviceType.JoyconLeft, switchMappings),
-                (SteamDeviceType.JoyconRight, switchMappings),
-                (SteamDeviceType.JoyconPair, switchMappings),
-                (SteamDeviceType.Gamecube, xboxMappings),
-                (SteamDeviceType.Steam, xboxMappings),
+                (SteamDeviceType.Unknown, xboxMappings, "Steam Virtual Controller"),
+                (SteamDeviceType.Standard, xboxMappings, "Steam Virtual Controller"),
+                (SteamDeviceType.Xbox360, xboxMappings, "Xbox 360 Controller"),
+                (SteamDeviceType.XboxOne, xboxMappings, "Xbox One Controller"),
+                (SteamDeviceType.PS3, psMappings, "PlayStation 3 Controller"),
+                (SteamDeviceType.PS4, psMappings, "PlayStation 4 Controller"),
+                (SteamDeviceType.PS5, psMappings, "PlayStation 5 Controller"),
+                (SteamDeviceType.SwitchPro, switchMappings, "Switch Pro Controller"),
+                (SteamDeviceType.JoyconLeft, switchMappings, "Left Joy-Con"),
+                (SteamDeviceType.JoyconRight, switchMappings, "Right Joy-Con"),
+                (SteamDeviceType.JoyconPair, switchMappings, "Joy-Con Pair"),
+                (SteamDeviceType.Gamecube, xboxMappings, "Gamecube Controller"),
+                (SteamDeviceType.Steam, xboxMappings, "Steam Controller"),
             };
-            foreach (var (type, mappings) in deviceTypes)
+            foreach (var (type, mappings, displayName) in deviceTypes)
             {
                 EvdevLayoutFinder.RegisterLayout<SteamVirtualController>(
                     mappings,
                     new EvdevDeviceMatcher()
                         .WithHardwareIds(kVendorId, kProductId)
-                        .WithSteamDeviceType(type)
+                        .WithSteamDeviceType(type),
+                    settings: new EvdevLayoutSettings()
+                    {
+                        displayName = displayName,
+                    }
                 );
             }
         }
