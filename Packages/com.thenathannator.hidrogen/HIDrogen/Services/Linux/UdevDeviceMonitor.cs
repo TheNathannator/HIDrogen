@@ -43,6 +43,12 @@ namespace HIDrogen.Services.Linux
 
         public void Start()
         {
+            // Initialization must occur late so that the device filter has time to
+            // retrieve the list of ignored hardware IDs
+        }
+
+        public void LateStart()
+        {
             m_Context = m_Udev.context_new();
             if (m_Context == null || m_Context.IsInvalid)
             {

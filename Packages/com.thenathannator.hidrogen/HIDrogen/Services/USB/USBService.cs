@@ -88,6 +88,10 @@ namespace HIDrogen.Services.USB
             }
         }
 
+        public void LateStart()
+        {
+        }
+
         public void Stop()
         {
             if (m_Started)

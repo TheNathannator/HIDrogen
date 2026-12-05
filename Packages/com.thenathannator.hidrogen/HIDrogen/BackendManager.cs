@@ -120,6 +120,21 @@ namespace HIDrogen
                 }
             }
 
+            for (int i = 0; i < s_Services.Count; i++)
+            {
+                var service = s_Services[i];
+                try
+                {
+                    service.LateStart();
+                }
+                catch (Exception ex)
+                {
+                    service.Dispose();
+                    s_Services.RemoveAt(i--);
+                    Logging.Exception($"Failed to late-start {service.GetType().Name}!", ex);
+                }
+            }
+
             InputSystem.onBeforeUpdate += Update;
             InputSystem.onDeviceChange += OnDeviceChange;
             unsafe { InputSystem.onDeviceCommand += OnDeviceCommand; }

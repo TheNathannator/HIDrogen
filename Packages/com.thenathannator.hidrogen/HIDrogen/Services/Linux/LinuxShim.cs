@@ -112,6 +112,10 @@ namespace HIDrogen.Services.Linux
         {
         }
 
+        public void LateStart()
+        {
+        }
+
         public void Stop()
         {
         }

@@ -386,8 +386,13 @@ namespace HIDrogen.Backend.Linux
             // SDL also supports SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT; it is omitted here for simplicity
         }
 
+        void ICustomInputService.LateStart()
+        {
+        }
+
         void ICustomInputService.Stop()
         {
+            m_IgnoredHwids.Clear();
         }
 
         void ICustomInputService.Update()
