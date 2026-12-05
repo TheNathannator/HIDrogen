@@ -43,7 +43,7 @@ namespace HIDrogen.Devices
                 .WithKey(input_key_code.BTN_START, (RightStickPress, DisplayRightStickPress));
 
             // Nintendo Switch Pro Controller
-            EvdevLayoutFinder.RegisterLayout<EvdevGamepad>(
+            EvdevLayoutFinder.RegisterLayout<EvdevSwitchProController_Hid>(
                 mappings,
                 new EvdevDeviceMatcher()
                     .WithDriver(EvdevDefinitions.DriverHidGeneric)
@@ -51,7 +51,7 @@ namespace HIDrogen.Devices
             );
 
             // HORI licensed controllers
-            EvdevLayoutFinder.RegisterLayout<EvdevGamepad>(
+            EvdevLayoutFinder.RegisterLayout<EvdevSwitchProController_Hid>(
                 mappings,
                 new EvdevDeviceMatcher()
                     .WithDriver(EvdevDefinitions.DriverHidGeneric)
@@ -59,7 +59,7 @@ namespace HIDrogen.Devices
             );
 
             // PDP Afterglow
-            EvdevLayoutFinder.RegisterLayout<EvdevGamepad>(
+            EvdevLayoutFinder.RegisterLayout<EvdevSwitchProController_Hid>(
                 mappings,
                 new EvdevDeviceMatcher()
                     .WithDriver(EvdevDefinitions.DriverHidGeneric)
@@ -71,14 +71,14 @@ namespace HIDrogen.Devices
             // - "Lic Pro Controller"
             // - "Nintendo Wireless Gamepad"
             // To be as broad as possible, we match against anything ending in "Pro Controller" or "Wireless Gamepad"
-            EvdevLayoutFinder.RegisterLayout<EvdevGamepad>(
+            EvdevLayoutFinder.RegisterLayout<EvdevSwitchProController_Hid>(
                 mappings,
                 new EvdevDeviceMatcher()
                     .WithDriver(EvdevDefinitions.DriverHidGeneric)
                     .WithHardwareIds(0x0000, 0x0000)
                     .WithProduct(".*Pro Controller")
             );
-            EvdevLayoutFinder.RegisterLayout<EvdevGamepad>(
+            EvdevLayoutFinder.RegisterLayout<EvdevSwitchProController_Hid>(
                 mappings,
                 new EvdevDeviceMatcher()
                     .WithDriver(EvdevDefinitions.DriverHidGeneric)
