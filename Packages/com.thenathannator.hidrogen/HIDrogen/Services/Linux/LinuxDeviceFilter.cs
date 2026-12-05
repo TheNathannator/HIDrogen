@@ -491,11 +491,13 @@ namespace HIDrogen.Backend.Linux
             if (s_BannedVendorIds.Contains(deviceInfo.vendorId) ||
                 s_BannedHwids.Contains(hwid))
             {
+                Logging.Verbose($"Ignoring device due to banned hardware IDs: {deviceInfo.vendorId:X4}:{deviceInfo.productId:X4}");
                 return false;
             }
 
             if (deviceInfo.busType == input_bus_type.USB && s_BannedUsbHwids.Contains(hwid))
             {
+                Logging.Verbose($"Ignoring device due to banned USB hardware IDs: {deviceInfo.vendorId:X4}:{deviceInfo.productId:X4}");
                 return false;
             }
 
@@ -506,6 +508,7 @@ namespace HIDrogen.Backend.Linux
                 {
                     if (deviceInfo.product.StartsWith(beginning))
                     {
+                        Logging.Verbose($"Ignoring device due to banned name prefix: {deviceInfo.product}");
                         return false;
                     }
                 }
@@ -514,6 +517,7 @@ namespace HIDrogen.Backend.Linux
                 {
                     if (deviceInfo.product.EndsWith(ending))
                     {
+                        Logging.Verbose($"Ignoring device due to banned name suffix: {deviceInfo.product}");
                         return false;
                     }
                 }
@@ -525,6 +529,7 @@ namespace HIDrogen.Backend.Linux
                     {
                         if (deviceInfo.product.Contains(phrase))
                         {
+                            Logging.Verbose($"Ignoring device due to banned name phrase: {deviceInfo.product}");
                             return false;
                         }
                     }
@@ -538,6 +543,7 @@ namespace HIDrogen.Backend.Linux
                 string allowedHint = Environment.GetEnvironmentVariable("SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD");
                 if (allowedHint == "0" || string.Equals(allowedHint, "false", StringComparison.OrdinalIgnoreCase))
                 {
+                    Logging.Verbose($"Ignoring Steam virtual gamepad due to SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD = 0");
                     return false;
                 }
 
@@ -562,6 +568,7 @@ namespace HIDrogen.Backend.Linux
                     if (IsDeviceAllowed(copy))
                     {
                         // This device needs to be handled by the input system
+                        Logging.Verbose($"Ignoring Steam virtual gamepad for device that needs to be handled by us");
                         return false;
                     }
                 }
@@ -570,6 +577,7 @@ namespace HIDrogen.Backend.Linux
             // External ignores
             if (m_IgnoredHwids.Contains(hwid))
             {
+                Logging.Verbose($"Ignoring device due to SDL_GAMECONTROLLER_IGNORE_DEVICES: {deviceInfo.vendorId:X4}:{deviceInfo.productId:X4}");
                 return false;
             }
 
@@ -715,6 +723,7 @@ namespace HIDrogen.Backend.Linux
                 }
             }
 
+            Logging.Verbose($"Could not get Steam virtual gamepad info for {deviceInfo.product}");
             return false;
         }
     }
