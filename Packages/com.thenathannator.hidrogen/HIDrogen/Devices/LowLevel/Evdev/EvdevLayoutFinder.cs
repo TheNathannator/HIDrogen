@@ -166,7 +166,14 @@ namespace HIDrogen.Devices.LowLevel
                     continue;
                 }
 
-                LayoutMatchDebug($"Trying {registration.layoutName}...");
+                if (!string.IsNullOrEmpty(registration.settings.displayName))
+                {
+                    LayoutMatchDebug($"Trying {registration.layoutName} ({registration.settings.displayName})...");
+                }
+                else
+                {
+                    LayoutMatchDebug($"Trying {registration.layoutName}...");
+                }
 
                 if (!registration.mappings.IsCompatible(capabilities))
                 {
@@ -210,7 +217,15 @@ namespace HIDrogen.Devices.LowLevel
             if (bestMatchIndex >= 0)
             {
                 var registration = s_Registry[bestMatchIndex];
-                LayoutMatchDebug($"Using layout {registration.layoutName}");
+
+                if (!string.IsNullOrEmpty(registration.settings.displayName))
+                {
+                    LayoutMatchDebug($"Using layout {registration.layoutName} ({registration.settings.displayName})...");
+                }
+                else
+                {
+                    LayoutMatchDebug($"Using layout {registration.layoutName}...");
+                }
 
                 if (registration.isStatic)
                 {
