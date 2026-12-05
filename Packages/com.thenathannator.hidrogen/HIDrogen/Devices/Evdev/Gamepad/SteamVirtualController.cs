@@ -1,0 +1,45 @@
+using HIDrogen.Devices.LowLevel;
+using HIDrogen.Imports.Linux;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Layouts;
+
+namespace HIDrogen.Devices
+{
+    // Not platform guarded
+
+    using static ControlNames;
+    using static DisplayNames;
+
+    [InputControlLayout(hideInUI = true, displayName = "Steam Virtual Controller")]
+    internal sealed class SteamVirtualController : Gamepad
+    {
+        internal static void Initialize()
+        {
+            EvdevLayoutFinder.RegisterLayout<XpadGamepad>(
+                new EvdevDeviceMapping()
+                    .WithKey(input_key_code.BTN_START, (StartButton, DisplayMenu))
+                    .WithKey(input_key_code.BTN_SELECT, (SelectButton, DisplayView))
+
+                    // Steam virtual gamepads use BTN_A/B/X/Y for mapping face buttons instead of BTN_SOUTH/EAST/WEST/NORTH
+                    .WithKey(input_key_code_alt.BTN_A, (ButtonSouth, DisplayA))
+                    .WithKey(input_key_code_alt.BTN_B, (ButtonEast, DisplayB))
+                    .WithKey(input_key_code_alt.BTN_X, (ButtonWest, DisplayX))
+                    .WithKey(input_key_code_alt.BTN_Y, (ButtonNorth, DisplayY))
+
+                    .WithHat(0, Dpad)
+
+                    .WithKey(input_key_code.BTN_TL, (LeftShoulder, DisplayLeftBumper))
+                    .WithKey(input_key_code.BTN_TR, (RightShoulder, DisplayRightBumper))
+                    .WithAbsButton(input_abs_code.ABS_Z, (LeftTrigger, DisplayLeftTrigger))
+                    .WithAbsButton(input_abs_code.ABS_RZ, (RightTrigger, DisplayRightTrigger))
+
+                    .WithStick(input_abs_code.ABS_X, (LeftStick, DisplayLeftStick))
+                    .WithStick(input_abs_code.ABS_RX, (RightStick, DisplayRightStick))
+                    .WithKey(input_key_code.BTN_THUMB_L, (LeftStickPress, DisplayLeftStickPress))
+                    .WithKey(input_key_code.BTN_THUMB_R, (RightStickPress, DisplayRightStickPress)),
+                new EvdevDeviceMatcher()
+                    .WithHardwareIds(0x28DE, 0x11FF)
+            );
+        }
+    }
+}
