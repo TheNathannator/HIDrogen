@@ -434,7 +434,15 @@ namespace HIDrogen.Backend.Linux
             int nextIndex;
             while ((nextIndex = hint.IndexOfAny(delimiters, index)) >= 0)
             {
-                ParseHwid(index, nextIndex);
+                try
+                {
+                    ParseHwid(index, nextIndex);
+                }
+                catch (Exception ex)
+                {
+                    Logging.Exception($"Failed to parse SDL hardware ID ({index} - {nextIndex})", ex);
+                }
+
                 index = nextIndex + 1;
             }
 
