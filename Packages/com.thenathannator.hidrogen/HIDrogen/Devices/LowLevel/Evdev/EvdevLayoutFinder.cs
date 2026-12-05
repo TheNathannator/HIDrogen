@@ -73,6 +73,12 @@ namespace HIDrogen.Devices.LowLevel
         }
     }
 
+    public struct EvdevLayoutSettings
+    {
+        public string displayName;
+        public int priority;
+    }
+
     public static class EvdevLayoutFinder
     {
 #if UNITY_STANDALONE_LINUX // don't allocate mappings on non-Linux platforms
@@ -80,9 +86,9 @@ namespace HIDrogen.Devices.LowLevel
         {
             public string layoutName;
             public InputDeviceMatcher matcher;
-            public EvdevLayoutMatchPredicate predicate;
             public EvdevDeviceMapping mappings;
-            public int priority;
+            public EvdevLayoutSettings settings;
+            public EvdevLayoutMatchPredicate predicate;
             public bool isStatic;
         }
 
@@ -178,21 +184,22 @@ namespace HIDrogen.Devices.LowLevel
                     // Higher-priority registrations for the same layout win
                     (bestMatchIndex >= 0 &&
                     registration.layoutName == s_Registry[bestMatchIndex].layoutName &&
-                    registration.priority > bestPriority))
+                    registration.settings.priority > bestPriority))
                 {
-                    LayoutMatchDebug($"- New best match (score {match}, priority {registration.priority})");
+                    LayoutMatchDebug($"- New best match (score {match}, priority {registration.settings.priority})");
                     bestMatch = match;
                     bestMatchIndex = i;
-                    bestPriority = registration.priority;
+                    bestPriority = registration.settings.priority;
                 }
                 else
                 {
-                    LayoutMatchDebug($"- Matches but ranks lower (score {match}, priority {registration.priority})");
+                    LayoutMatchDebug($"- Matches but ranks lower (score {match}, priority {registration.settings.priority})");
                 }
             }
 
             string baseLayout = nameof(EvdevJoystick);
             string layoutName = description.interfaceName;
+            string displayName = description.product;
             EvdevDeviceMapping mappings = null;
             if (bestMatchIndex >= 0)
             {
@@ -208,6 +215,10 @@ namespace HIDrogen.Devices.LowLevel
                 layoutName = registration.layoutName;
                 baseLayout = registration.layoutName;
                 mappings = registration.mappings;
+                if (string.IsNullOrEmpty(displayName))
+                {
+                    displayName = registration.settings.displayName;
+                }
             }
             else
             {
@@ -221,9 +232,9 @@ namespace HIDrogen.Devices.LowLevel
                 layoutName += $"::{SanitizeName(description.manufacturer)}";
             }
 
-            if (!string.IsNullOrEmpty(description.product))
+            if (!string.IsNullOrEmpty(displayName))
             {
-                layoutName += $"::{SanitizeName(description.product)}";
+                layoutName += $"::{SanitizeName(displayName)}";
             }
 
             string SanitizeName(string name)
@@ -252,7 +263,7 @@ namespace HIDrogen.Devices.LowLevel
             var builder = new EvdevLayoutBuilder()
             {
                 layoutName = layoutName,
-                layoutDisplayName = description.product,
+                layoutDisplayName = displayName,
                 baseLayout = baseLayout,
                 capabilities = capabilities,
                 mappings = mappings,
@@ -278,7 +289,7 @@ namespace HIDrogen.Devices.LowLevel
             EvdevDeviceMapping mappings,
             EvdevDeviceMatcher matcher,
             EvdevLayoutMatchPredicate predicate = null,
-            int priority = 0
+            EvdevLayoutSettings settings = default
         )
             where TDevice : InputDevice
         {
@@ -293,7 +304,7 @@ namespace HIDrogen.Devices.LowLevel
                 mappings = mappings,
                 matcher = matcher.ToMatcher(),
                 predicate = predicate,
-                priority = priority,
+                settings = settings,
                 isStatic = false,
             });
 #endif
@@ -305,7 +316,7 @@ namespace HIDrogen.Devices.LowLevel
             EvdevDeviceMapping mappings,
             EvdevDeviceMatcher matcher,
             EvdevLayoutMatchPredicate predicate = null,
-            int priority = 0
+            EvdevLayoutSettings settings = default
         )
             where TDevice : InputDevice
         {
@@ -320,7 +331,7 @@ namespace HIDrogen.Devices.LowLevel
                 mappings = mappings,
                 matcher = matcher.ToMatcher(),
                 predicate = predicate,
-                priority = priority,
+                settings = settings,
                 isStatic = true,
             });
 #endif

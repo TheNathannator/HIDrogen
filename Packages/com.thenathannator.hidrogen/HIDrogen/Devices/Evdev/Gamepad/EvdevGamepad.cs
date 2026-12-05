@@ -102,7 +102,10 @@ namespace HIDrogen.Devices
                 new EvdevDeviceMatcher(),
                 // Without prioritization, it will be undefined which of these 3 mappings gets
                 // matched for these kinds of gamepads
-                priority: 1
+                settings: new EvdevLayoutSettings()
+                {
+                    priority = 1,
+                }
             );
         }
     }
