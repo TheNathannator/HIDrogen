@@ -420,8 +420,8 @@ namespace HIDrogen.Backend.Linux
                     return;
                 }
 
-                string vidStr = hint.Substring(startIndex, separator);
-                string pidStr = hint.Substring(separator + 1, endIndex);
+                string vidStr = hint.Substring(startIndex, separator - startIndex);
+                string pidStr = hint.Substring(separator + 1, endIndex - (separator + 1));
                 if (NumberUtils.TryParseHexU32(vidStr, out uint vid) && NumberUtils.TryParseHexU32(pidStr, out uint pid))
                 {
                     list.Add(HWID((ushort)vid, (ushort)pid));
@@ -627,13 +627,13 @@ namespace HIDrogen.Backend.Linux
 
                     int startIndex = line.IndexOf(slotStart);
                     int endIndex = line.IndexOf(slotEnd);
-                    if (startIndex < 0 || endIndex < 0)
+                    if (startIndex < 0 || endIndex < 0 || endIndex < startIndex)
                     {
                         continue;
                     }
                     startIndex += slotStart.Length;
 
-                    string numText = line.Substring(startIndex, endIndex);
+                    string numText = line.Substring(startIndex, endIndex - startIndex);
                     if (!NumberUtils.TryParseHexI32(numText, out int configNum) || configNum != padNum)
                     {
                         continue;
