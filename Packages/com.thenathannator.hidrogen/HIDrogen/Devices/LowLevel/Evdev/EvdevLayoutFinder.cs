@@ -229,6 +229,11 @@ namespace HIDrogen.Devices.LowLevel
 
                 if (registration.isStatic)
                 {
+                    if (string.IsNullOrEmpty(registration.settings.displayName))
+                    {
+                        description.product = registration.settings.displayName;
+                    }
+
                     // This layout is statically-mapped, skip dynamic layout creation
                     return registration.layoutName;
                 }
