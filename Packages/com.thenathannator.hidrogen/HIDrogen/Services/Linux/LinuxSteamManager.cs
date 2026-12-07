@@ -302,6 +302,16 @@ namespace HIDrogen.Backend.Linux
             {
                 if (m_Devices[i] == device)
                 {
+                    if (i >= m_DeviceInfo.Length || m_DeviceInfo[i] == default)
+                    {
+                        Logging.Warning(
+                            $"Info for virtual gamepad slot {i + 1} has not been retrieved yet! " +
+                            "Device probing should have been deferred until this was retrieved..."
+                        );
+                        info = default;
+                        return false;
+                    }
+
                     info = m_DeviceInfo[i];
                     return true;
                 }
