@@ -68,6 +68,17 @@ namespace HIDrogen.Backend.Linux
 
         void ICustomInputService.Start()
         {
+            // SDL has an environment variable to manually enable/disable Steam's virtual gamepads,
+            // which defaults to false
+            string allowedHint = Environment.GetEnvironmentVariable("SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD");
+            if (string.IsNullOrEmpty(allowedHint) ||
+                allowedHint == "0" ||
+                string.Equals(allowedHint, "false", StringComparison.OrdinalIgnoreCase))
+            {
+                Logging.Verbose($"Disabling support for Steam virtual gamepads due to SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD == 0");
+                return;
+            }
+
             // Steam stores info about the controller that backs each virtual gamepad in a file,
             // and passes the path to that file to games via an environment variable
             m_InfoPath = Environment.GetEnvironmentVariable("SteamVirtualGamepadInfo");
@@ -159,17 +170,6 @@ namespace HIDrogen.Backend.Linux
 
         private void AddVirtualController(udev_context udev, udev_device parent, udev_device device)
         {
-            // SDL has an environment variable to manually enable/disable Steam's virtual gamepads,
-            // which defaults to false
-            string allowedHint = Environment.GetEnvironmentVariable("SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD");
-            if (string.IsNullOrEmpty(allowedHint) ||
-                allowedHint == "0" ||
-                string.Equals(allowedHint, "false", StringComparison.OrdinalIgnoreCase))
-            {
-                Logging.Verbose($"Ignoring Steam virtual gamepad due to SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD == 0");
-                return;
-            }
-
             string name = parent.get_sysattr_value("name").ToString();
             if (string.IsNullOrEmpty(name))
             {
