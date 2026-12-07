@@ -283,6 +283,10 @@ namespace HIDrogen.Backend.Linux
 
         private void AddToEvdev(udev_context udev, udev_device device, int slot)
         {
+            // Device should be considered added even if an error occurs
+            EnsureLength(ref m_AddedToEvdev, slot + 1);
+            m_AddedToEvdev[slot] = true;
+
             var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
             if (filter != null && GetVirtualDeviceInfo(device, out var steamInfo))
             {
@@ -302,10 +306,6 @@ namespace HIDrogen.Backend.Linux
                     return;
                 }
             }
-
-            // Device should be considered added even if an error occurs
-            EnsureLength(ref m_AddedToEvdev, slot + 1);
-            m_AddedToEvdev[slot] = true;
 
             BackendManager.TryGetBackend<EvdevBackend>().TryProbeAdd(udev, device);
         }
