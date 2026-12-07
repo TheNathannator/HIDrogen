@@ -249,18 +249,18 @@ namespace HIDrogen.Backend.Linux
                     m_DevicesBySyspath.TryGetValue(syspath, out var backendDevices))
                 {
                     Logging.Verbose($"Removing hidraw device {hidrawPath}");
+                    // Remove from lookup first so that OnDeviceRemoved doesn't cause enumeration errors
+                    m_DevicesBySyspath.Remove(syspath);
 
                     foreach (var dev in backendDevices)
                     {
                         if (dev != null)
                         {
-                            QueueDeviceRemove(dev.device);
-                            dev.Dispose();
+                            RemoveDeviceNow(dev.device);
                         }
                     }
 
                     backendDevices.Clear();
-                    m_DevicesBySyspath.Remove(syspath);
                 }
             }
         }

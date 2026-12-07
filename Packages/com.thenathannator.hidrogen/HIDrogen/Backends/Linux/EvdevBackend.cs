@@ -193,8 +193,7 @@ namespace HIDrogen.Backend.Linux
 
                 if (backendDevice != null)
                 {
-                    QueueDeviceRemove(backendDevice.device);
-                    backendDevice.Dispose();
+                    RemoveDeviceNow(backendDevice.device);
                 }
 
                 m_DevicesBySyspath.Remove(syspath);
