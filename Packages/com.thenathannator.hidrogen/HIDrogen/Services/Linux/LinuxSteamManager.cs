@@ -186,6 +186,7 @@ namespace HIDrogen.Backend.Linux
                     {
                         RemoveFromEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
                         AddToEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
+                        m_PreviousDeviceInfo[slot] = m_DeviceInfo[slot];
                     }
                 }
             }
