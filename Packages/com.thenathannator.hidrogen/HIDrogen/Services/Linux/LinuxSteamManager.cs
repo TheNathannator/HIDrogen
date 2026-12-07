@@ -54,6 +54,8 @@ namespace HIDrogen.Backend.Linux
         private const double kFileCheckInterval = 1.0;
 
         private udev_device[] m_Devices = Array.Empty<udev_device>();
+        private bool[] m_AddedToEvdev = Array.Empty<bool>();
+
         private SteamDeviceInfo[] m_DeviceInfo = Array.Empty<SteamDeviceInfo>();
         private SteamDeviceInfo[] m_PreviousDeviceInfo = Array.Empty<SteamDeviceInfo>();
 
@@ -62,12 +64,21 @@ namespace HIDrogen.Backend.Linux
         private double m_LastFileCheckTime = double.MinValue;
         private DateTime m_LastFileModifiedTime = DateTime.MinValue;
 
+        private UdevDeviceMonitor m_DeviceMonitor;
+
         public void Dispose()
         {
         }
 
         void ICustomInputService.Start()
         {
+            m_DeviceMonitor = BackendManager.TryGetService<UdevDeviceMonitor>();
+            if (m_DeviceMonitor == null)
+            {
+                Logging.Error($"udev device monitor is required for Steam manager!");
+                return;
+            }
+
             // SDL has an environment variable to manually enable/disable Steam's virtual gamepads,
             // which defaults to false
             string allowedHint = Environment.GetEnvironmentVariable("SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD");
@@ -107,6 +118,11 @@ namespace HIDrogen.Backend.Linux
             }
             m_Devices = Array.Empty<udev_device>();
 
+            for (int i = 0; i < m_AddedToEvdev.Length; i++)
+            {
+                m_AddedToEvdev[i] = false;
+            }
+
             for (int i = 0; i < m_DeviceInfo.Length; i++)
             {
                 m_DeviceInfo[i] = default;
@@ -122,7 +138,7 @@ namespace HIDrogen.Backend.Linux
 
         void ICustomInputService.Update()
         {
-            if (string.IsNullOrEmpty(m_InfoPath))
+            if (m_DeviceMonitor == null || string.IsNullOrEmpty(m_InfoPath))
             {
                 return;
             }
@@ -138,7 +154,39 @@ namespace HIDrogen.Backend.Linux
                 {
                     m_LastFileModifiedTime = modifiedTime;
                     RefreshDeviceInfo();
-                    RefreshDevices();
+                }
+            }
+
+            EnsureLength(ref m_AddedToEvdev, m_Devices.Length);
+            EnsureLength(ref m_DeviceInfo, m_Devices.Length);
+            EnsureLength(ref m_PreviousDeviceInfo, m_Devices.Length);
+
+            for (int slot = 0; slot < m_Devices.Length; slot++)
+            {
+                var device = m_Devices[slot];
+                if (device == null)
+                {
+                    continue;
+                }
+
+                if (!m_AddedToEvdev[slot])
+                {
+                    // Wait for device info to arrive before adding new devices
+                    if (m_DeviceInfo[slot] != default)
+                    {
+                        AddToEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
+                    }
+
+                    continue;
+                }
+                else
+                {
+                    // Device info can change, be sure to re-add when it does
+                    if (m_DeviceInfo[slot] != m_PreviousDeviceInfo[slot])
+                    {
+                        RemoveFromEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
+                        AddToEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
+                    }
                 }
             }
         }
@@ -172,13 +220,13 @@ namespace HIDrogen.Backend.Linux
 
                 // From this point on, no more false returns should occur, as these
                 // virtual controllers should *never* be managed by any other backend
-                AddVirtualController(udev, parent, device);
+                QueueDeviceAdd(udev, parent, device);
             }
 
             return true;
         }
 
-        private void AddVirtualController(udev_context udev, udev_device parent, udev_device device)
+        private void QueueDeviceAdd(udev_context udev, udev_device parent, udev_device device)
         {
             string name = parent.get_sysattr_value("name").ToString();
             if (string.IsNullOrEmpty(name))
@@ -193,56 +241,28 @@ namespace HIDrogen.Backend.Linux
                 return;
             }
 
-            if (slot >= m_Devices.Length)
-            {
-                Array.Resize(ref m_Devices, slot + 1);
-            }
+            EnsureLength(ref m_Devices, slot + 1);
 
-            // Make an owned copy of the device, as the one given to us will not
+            // Make an owned copy of the device, as the one given to us will not persist past probing
             m_Devices[slot] = device.add_ref();
-            AddToEvdev(udev, m_Devices[slot]);
+            // Adding is deferred to after info has been retrieved
+            // AddToEvdev(udev, m_Devices[slot]);
         }
 
         public void ProbeDeviceRemove(udev_context udev, udev_device device)
         {
-            for (int i = 0; i < m_Devices.Length; i++)
+            for (int slot = 0; slot < m_Devices.Length; slot++)
             {
-                if (m_Devices[i] == device)
+                if (m_Devices[slot] == device)
                 {
-                    RemoveFromEvdev(udev, m_Devices[i]);
-                    m_Devices[i]?.Dispose();
-                    m_Devices[i] = null;
+                    RemoveFromEvdev(udev, m_Devices[slot], slot);
+                    m_Devices[slot]?.Dispose();
+                    m_Devices[slot] = null;
                 }
             }
         }
 
-        private void RefreshDevices()
-        {
-            Logging.Verbose("Refreshing Steam virtual devices");
-
-            var udev = BackendManager.TryGetService<UdevDeviceMonitor>()?.udev;
-            if (udev == null)
-            {
-                return;
-            }
-
-            for (int i = 0; i < m_Devices.Length; i++)
-            {
-                var device = m_Devices[i];
-                if (device == null)
-                {
-                    continue;
-                }
-
-                if (m_DeviceInfo[i] != m_PreviousDeviceInfo[i])
-                {
-                    RemoveFromEvdev(udev, m_Devices[i]);
-                    AddToEvdev(udev, m_Devices[i]);
-                }
-            }
-        }
-
-        private void AddToEvdev(udev_context udev, udev_device device)
+        private void AddToEvdev(udev_context udev, udev_device device, int slot)
         {
             var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
             if (filter != null && GetVirtualDeviceInfo(device, out var steamInfo))
@@ -264,20 +284,19 @@ namespace HIDrogen.Backend.Linux
                 }
             }
 
-            var evdev = BackendManager.TryGetBackend<EvdevBackend>();
-            if (evdev != null)
-            {
-                evdev.ProbeDeviceAdd(udev, device);
-            }
+            BackendManager.TryGetBackend<EvdevBackend>().TryProbeAdd(udev, device);
+
+            // Device should be considered added even if an error occurs
+            EnsureLength(ref m_AddedToEvdev, slot + 1);
+            m_AddedToEvdev[slot] = true;
         }
 
-        private void RemoveFromEvdev(udev_context udev, udev_device device)
+        private void RemoveFromEvdev(udev_context udev, udev_device device, int slot)
         {
-            var evdev = BackendManager.TryGetBackend<EvdevBackend>();
-            if (evdev != null)
-            {
-                evdev.ProbeDeviceRemove(udev, device);
-            }
+            BackendManager.TryGetBackend<EvdevBackend>().TryProbeRemove(udev, device);
+
+            EnsureLength(ref m_AddedToEvdev, slot + 1);
+            m_AddedToEvdev[slot] = false;
         }
 
         public static bool IsVirtualController(ushort vendorId, ushort productId)
@@ -303,26 +322,35 @@ namespace HIDrogen.Backend.Linux
             return NumberUtils.TryParseIntegerI32(name.Substring(index), out slot);
         }
 
+        private static void EnsureLength<T>(ref T[] array, int length)
+        {
+            if (length > array.Length)
+            {
+                Array.Resize(ref array, length);
+            }
+        }
+
         public bool GetVirtualDeviceInfo(
             udev_device device,
             out SteamDeviceInfo info
         )
         {
-            for (int i = 0; i < m_Devices.Length; i++)
+            for (int slot = 0; slot < m_Devices.Length; slot++)
             {
-                if (m_Devices[i] == device)
+                if (m_Devices[slot] == device)
                 {
-                    if (i >= m_DeviceInfo.Length || m_DeviceInfo[i] == default)
+                    EnsureLength(ref m_DeviceInfo, slot + 1);
+                    if (m_DeviceInfo[slot] == default)
                     {
                         Logging.Warning(
-                            $"Info for virtual gamepad slot {i + 1} has not been retrieved yet! " +
+                            $"Info for virtual gamepad slot {slot + 1} has not been retrieved yet! " +
                             "Device probing should have been deferred until this was retrieved..."
                         );
                         info = default;
                         return false;
                     }
 
-                    info = m_DeviceInfo[i];
+                    info = m_DeviceInfo[slot];
                     return true;
                 }
             }
@@ -335,15 +363,11 @@ namespace HIDrogen.Backend.Linux
         {
             Logging.Verbose("Refreshing Steam device info");
 
-            if (m_PreviousDeviceInfo.Length < m_DeviceInfo.Length)
+            EnsureLength(ref m_PreviousDeviceInfo, m_DeviceInfo.Length);
+            for (int slot = 0; slot < m_DeviceInfo.Length; slot++)
             {
-                Array.Resize(ref m_PreviousDeviceInfo, m_DeviceInfo.Length);
-            }
-
-            for (int i = 0; i < m_DeviceInfo.Length; i++)
-            {
-                m_PreviousDeviceInfo[i] = m_DeviceInfo[i];
-                m_DeviceInfo[i] = default;
+                m_PreviousDeviceInfo[slot] = m_DeviceInfo[slot];
+                m_DeviceInfo[slot] = default;
             }
 
             using (var file = File.OpenText(m_InfoPath))
@@ -363,11 +387,7 @@ namespace HIDrogen.Backend.Linux
                 {
                     if (slot >= 0)
                     {
-                        if (slot >= m_DeviceInfo.Length)
-                        {
-                            Array.Resize(ref m_DeviceInfo, slot + 1);
-                        }
-
+                        EnsureLength(ref m_DeviceInfo, slot + 1);
                         m_DeviceInfo[slot] = info;
                     }
 

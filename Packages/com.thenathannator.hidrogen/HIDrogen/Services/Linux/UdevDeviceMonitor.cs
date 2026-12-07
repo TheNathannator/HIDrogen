@@ -232,23 +232,23 @@ namespace HIDrogen.Services.Linux
             // Probing for one subsystem may fail due to things such as device permission issues,
             // so we try each in sequence until one succeeds
 
-            if (TryProbeAdd(device, BackendManager.TryGetService<LinuxSteamManager>()))
+            if (BackendManager.TryGetService<LinuxSteamManager>().TryProbeAdd(m_Context, device))
             {
                 return;
             }
 
             // TODO
-            // if (TryProbeAdd(device, BackendManager.TryGetBackend<UsbManager>()))
+            // if (BackendManager.TryGetBackend<UsbManager>().TryProbeAdd(m_Context, device))
             // {
             //     return;
             // }
 
-            if (TryProbeAdd(device, BackendManager.TryGetBackend<HidRawBackend>()))
+            if (BackendManager.TryGetBackend<HidRawBackend>().TryProbeAdd(m_Context, device))
             {
                 return;
             }
 
-            if (TryProbeAdd(device, BackendManager.TryGetBackend<EvdevBackend>()))
+            if (BackendManager.TryGetBackend<EvdevBackend>().TryProbeAdd(m_Context, device))
             {
                 return;
             }
@@ -256,19 +256,22 @@ namespace HIDrogen.Services.Linux
 
         private void OnDeviceRemoved(udev_device device)
         {
-            TryProbeRemove(device, BackendManager.TryGetService<LinuxSteamManager>());
-            // TryProbeRemove(device, BackendManager.TryGetBackend<UsbManager>()); // TODO
-            TryProbeRemove(device, BackendManager.TryGetBackend<HidRawBackend>());
-            TryProbeRemove(device, BackendManager.TryGetBackend<EvdevBackend>());
+            BackendManager.TryGetService<LinuxSteamManager>().TryProbeRemove(m_Context, device);
+            // BackendManager.TryGetBackend<UsbManager>().TryProbeRemove(m_Context, device); // TODO
+            BackendManager.TryGetBackend<HidRawBackend>().TryProbeRemove(m_Context, device);
+            BackendManager.TryGetBackend<EvdevBackend>().TryProbeRemove(m_Context, device);
         }
+    }
 
-        private bool TryProbeAdd(udev_device device, IUdevProbe probe)
+    internal static class UdevProbeExtensions
+    {
+        public static bool TryProbeAdd(this IUdevProbe probe, udev_context udev, udev_device device)
         {
             try
             {
                 if (probe != null)
                 {
-                    return probe.ProbeDeviceAdd(m_Context, device);
+                    return probe.ProbeDeviceAdd(udev, device);
                 }
             }
             catch (Exception ex)
@@ -279,11 +282,11 @@ namespace HIDrogen.Services.Linux
             return false;
         }
 
-        private void TryProbeRemove(udev_device device, IUdevProbe probe)
+        public static void TryProbeRemove(this IUdevProbe probe, udev_context udev, udev_device device)
         {
             try
             {
-                probe?.ProbeDeviceRemove(m_Context, device);
+                probe?.ProbeDeviceRemove(udev, device);
             }
             catch (Exception ex)
             {
