@@ -51,13 +51,14 @@ namespace HIDrogen.Backend.Linux
     internal class LinuxSteamManager : ICustomInputService,
         IUdevProbe
     {
+        private const int kDefaultControllerCount = 4;
         private const double kFileCheckInterval = 1.0;
 
-        private udev_device[] m_Devices = Array.Empty<udev_device>();
-        private bool[] m_AddedToEvdev = Array.Empty<bool>();
+        private udev_device[] m_Devices = new udev_device[kDefaultControllerCount];
+        private bool[] m_AddedToEvdev = new bool[kDefaultControllerCount];
 
-        private SteamDeviceInfo[] m_DeviceInfo = Array.Empty<SteamDeviceInfo>();
-        private SteamDeviceInfo[] m_PreviousDeviceInfo = Array.Empty<SteamDeviceInfo>();
+        private SteamDeviceInfo[] m_DeviceInfo = new SteamDeviceInfo[kDefaultControllerCount];
+        private SteamDeviceInfo[] m_PreviousDeviceInfo = new SteamDeviceInfo[kDefaultControllerCount];
 
         private string m_InfoPath;
 
@@ -171,10 +172,13 @@ namespace HIDrogen.Backend.Linux
 
                 if (!m_AddedToEvdev[slot])
                 {
+                    Logging.Verbose($"Polling deferred addition for Steam device {device.get_devnode().ToString()}");
+
                     // Wait for device info to arrive before adding new devices
                     if (m_DeviceInfo[slot] != default)
                     {
                         AddToEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
+                        m_PreviousDeviceInfo[slot] = m_DeviceInfo[slot];
                     }
 
                     continue;
@@ -184,6 +188,8 @@ namespace HIDrogen.Backend.Linux
                     // Device info can change, be sure to re-add when it does
                     if (m_DeviceInfo[slot] != m_PreviousDeviceInfo[slot])
                     {
+                        Logging.Verbose($"Info changed for Steam device {device.get_devnode().ToString()}");
+
                         RemoveFromEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
                         AddToEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
                         m_PreviousDeviceInfo[slot] = m_DeviceInfo[slot];
@@ -245,9 +251,17 @@ namespace HIDrogen.Backend.Linux
             }
 
             EnsureLength(ref m_Devices, slot + 1);
+            EnsureLength(ref m_AddedToEvdev, slot + 1);
+            EnsureLength(ref m_DeviceInfo, slot + 1);
+            EnsureLength(ref m_PreviousDeviceInfo, slot + 1);
 
             // Make an owned copy of the device, as the one given to us will not persist past probing
             m_Devices[slot] = device.add_ref();
+
+            // Ensure polling flags are reset
+            m_AddedToEvdev[slot] = false;
+            m_PreviousDeviceInfo[slot] = default;
+
             // Adding is deferred to after info has been retrieved
             // AddToEvdev(udev, m_Devices[slot]);
         }
@@ -289,19 +303,19 @@ namespace HIDrogen.Backend.Linux
                 }
             }
 
-            BackendManager.TryGetBackend<EvdevBackend>().TryProbeAdd(udev, device);
-
             // Device should be considered added even if an error occurs
             EnsureLength(ref m_AddedToEvdev, slot + 1);
             m_AddedToEvdev[slot] = true;
+
+            BackendManager.TryGetBackend<EvdevBackend>().TryProbeAdd(udev, device);
         }
 
         private void RemoveFromEvdev(udev_context udev, udev_device device, int slot)
         {
-            BackendManager.TryGetBackend<EvdevBackend>().TryProbeRemove(udev, device);
-
             EnsureLength(ref m_AddedToEvdev, slot + 1);
             m_AddedToEvdev[slot] = false;
+
+            BackendManager.TryGetBackend<EvdevBackend>().TryProbeRemove(udev, device);
         }
 
         public static bool IsVirtualController(ushort vendorId, ushort productId)
@@ -367,13 +381,6 @@ namespace HIDrogen.Backend.Linux
         private void RefreshDeviceInfo()
         {
             Logging.Verbose("Refreshing Steam device info");
-
-            EnsureLength(ref m_PreviousDeviceInfo, m_DeviceInfo.Length);
-            for (int slot = 0; slot < m_DeviceInfo.Length; slot++)
-            {
-                m_PreviousDeviceInfo[slot] = m_DeviceInfo[slot];
-                m_DeviceInfo[slot] = default;
-            }
 
             using (var file = File.OpenText(m_InfoPath))
             {
