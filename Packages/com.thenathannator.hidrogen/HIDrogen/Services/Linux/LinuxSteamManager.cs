@@ -107,6 +107,16 @@ namespace HIDrogen.Backend.Linux
             }
             m_Devices = Array.Empty<udev_device>();
 
+            for (int i = 0; i < m_DeviceInfo.Length; i++)
+            {
+                m_DeviceInfo[i] = default;
+            }
+
+            for (int i = 0; i < m_PreviousDeviceInfo.Length; i++)
+            {
+                m_PreviousDeviceInfo[i] = default;
+            }
+
             m_DeviceInfo = Array.Empty<SteamDeviceInfo>();
         }
 
