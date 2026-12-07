@@ -26,6 +26,8 @@ Dates are relative to UTC.
 - The `SDL` interface on Linux is once again shimmed, as it has been superseded by the evdev backend.
 - HIDrogen is now ensured to initialize only after the input system has completed its first update.
   - This should prevent ordering issues between HIDrogen and other packages that provide device layouts, and fix "ghost" devices appearing in the editor after a domain reload.
+- The GameInput backend no longer hard-ignores devices that report GameInputKindGamepad.
+  - This is necessary for Santroller v2 devices to work correctly over GIP.
 
 ### Fixed
 
