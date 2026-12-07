@@ -13,6 +13,9 @@ Dates are relative to UTC.
 - A new evdev backend has been implemented, for devices which are not covered by hidraw or libusb.
   - This backend comes with built-in generic joystick and gamepad support, along with dedicated support for a few specific common gamepads that are not covered by the generic support.
   - This backend also comes with a public API for registering new device layouts and some utilities for more advanced input handling scenarios. This API is recommended over manual layouts and matching.
+- Most third-party Switch Pro controllers are now supported.
+  - This should allow the Switch Riffmaster to be functional. It unfortunately cannot be distinguished further from other Switch Pro controllers, but this will at least allow its inputs to be used and configured.
+- A stand-in for the `XInputControllerWindows` layout has been introduced for backends that implement the `XInput` interface on non-Windows platforms to use.
 
 ### Changed
 

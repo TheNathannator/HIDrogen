@@ -15,6 +15,20 @@ namespace HIDrogen
             IntegerAxisControl.Initialize();
             IntegerButtonControl.Initialize();
 
+            #region XInput
+
+            XInputControllerUniversal.Initialize();
+
+            #endregion
+
+            #region HID
+
+            SwitchProControllerPatches.Initialize();
+
+            #endregion
+
+            #region Evdev
+
             // Fallback device layouts
             EvdevJoystick.Initialize();
 
@@ -29,6 +43,8 @@ namespace HIDrogen
 
             // Wiimote
             EvdevWiimote.Initialize();
+
+            #endregion
         }
     }
 }

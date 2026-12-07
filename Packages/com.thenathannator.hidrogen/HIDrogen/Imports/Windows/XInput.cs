@@ -1,6 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
-using HIDrogen.LowLevel;
+using UnityEngine.InputSystem.Layouts;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.Utilities;
 
@@ -33,11 +33,51 @@ namespace HIDrogen.Imports.Windows
     {
         public FourCC format => XInputDefinitions.InputFormat;
 
+        [InputControl(name = "dpad", layout = "Dpad", format = "BIT", sizeInBits = 4, bit = 0, displayName = "D-Pad")]
+        [InputControl(name = "dpad/up", bit = 0)]
+        [InputControl(name = "dpad/down", bit = 1)]
+        [InputControl(name = "dpad/left", bit = 2)]
+        [InputControl(name = "dpad/right", bit = 3)]
+
+        [InputControl(name = "start", layout = "Button", format = "BIT", bit = 4, displayName = "Menu", usage = "Menu")]
+        [InputControl(name = "select", layout = "Button", format = "BIT", bit = 5, displayName = "View")]
+        [InputControl(name = "leftStickPress", layout = "Button", format = "BIT", bit = 6, displayName = "Left Stick Press")]
+        [InputControl(name = "rightStickPress", layout = "Button", format = "BIT", bit = 7, displayName = "Right Stick Press")]
+
+        [InputControl(name = "leftShoulder", layout = "Button", format = "BIT", bit = 8, displayName = "Left Bumper")]
+        [InputControl(name = "rightShoulder", layout = "Button", format = "BIT", bit = 9, displayName = "Right Bumper")]
+
+        [InputControl(name = "buttonSouth", layout = "Button", format = "BIT", bit = 12, displayName = "A")]
+        [InputControl(name = "buttonEast", layout = "Button", format = "BIT", bit = 13, displayName = "B")]
+        [InputControl(name = "buttonWest", layout = "Button", format = "BIT", bit = 14, displayName = "X")]
+        [InputControl(name = "buttonNorth", layout = "Button", format = "BIT", bit = 15, displayName = "Y")]
         public XInputButton buttons;
+
+        [InputControl(name = "leftTrigger", layout = "IntButton", format = "BYTE", parameters = "minValue=0x00,maxValue=0xFF", displayName = "Left Trigger")]
         public byte leftTrigger;
+
+        [InputControl(name = "rightTrigger", layout = "IntButton", format = "BYTE", parameters = "minValue=0x00,maxValue=0xFF", displayName = "Right Trigger")]
         public byte rightTrigger;
+
+        [InputControl(name = "leftStick", layout = "Stick", format = "VC2S", displayName = "Left Stick")]
+        [InputControl(name = "leftStick/x", offset = 0, layout = "IntAxis", format = "SHRT", parameters = "minValue=-32768,maxValue=32767,zeroPoint=0")]
+        [InputControl(name = "leftStick/left", offset = 0, layout = "IntButton", format = "SHRT", parameters = "minValue=0,maxValue=-32768")]
+        [InputControl(name = "leftStick/right", offset = 0, layout = "IntButton", format = "SHRT", parameters = "minValue=0,maxValue=32767")]
+        // These must be placed up here, otherwise a stack overflow will occur when building the layout
+        [InputControl(name = "leftStick/y", offset = 2, layout = "IntAxis", format = "SHRT", parameters = "minValue=-32768,maxValue=32767,zeroPoint=0")]
+        [InputControl(name = "leftStick/up", offset = 2, layout = "IntButton", format = "SHRT", parameters = "minValue=0,maxValue=32767")]
+        [InputControl(name = "leftStick/down", offset = 2, layout = "IntButton", format = "SHRT", parameters = "minValue=0,maxValue=-32768")]
         public short leftStickX;
         public short leftStickY;
+
+        [InputControl(name = "rightStick", layout = "Stick", format = "VC2S", displayName = "Right Stick")]
+        [InputControl(name = "rightStick/x", offset = 0, layout = "IntAxis", format = "SHRT", parameters = "minValue=-32768,maxValue=32767,zeroPoint=0")]
+        [InputControl(name = "rightStick/left", offset = 0, layout = "IntButton", format = "SHRT", parameters = "minValue=0,maxValue=-32768")]
+        [InputControl(name = "rightStick/right", offset = 0, layout = "IntButton", format = "SHRT", parameters = "minValue=0,maxValue=32767")]
+        // These must be placed up here, otherwise a stack overflow will occur when building the layout
+        [InputControl(name = "rightStick/y", offset = 2, layout = "IntAxis", format = "SHRT", parameters = "minValue=-32768,maxValue=32767,zeroPoint=0")]
+        [InputControl(name = "rightStick/up", offset = 2, layout = "IntButton", format = "SHRT", parameters = "minValue=0,maxValue=32767")]
+        [InputControl(name = "rightStick/down", offset = 2, layout = "IntButton", format = "SHRT", parameters = "minValue=0,maxValue=-32768")]
         public short rightStickX;
         public short rightStickY;
     }
