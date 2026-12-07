@@ -126,6 +126,8 @@ namespace HIDrogen.Backend.Linux
                 return false;
             }
 
+            Logging.Verbose($"Adding evdev device {evdevPath}");
+
             LinuxDeviceInfo deviceInfo;
             EvdevCapabilities capabilities;
             using (var evdevFd = Fcntl.open(evdevPath, Fcntl.O_RDONLY | Fcntl.O_CLOEXEC))
@@ -171,7 +173,6 @@ namespace HIDrogen.Backend.Linux
                 return false;
             }
 
-            Logging.Verbose($"evdev device {evdevPath} added");
             return true;
         }
 
@@ -188,6 +189,8 @@ namespace HIDrogen.Backend.Linux
                 evdevPath != null &&
                 m_DevicesBySyspath.TryGetValue(syspath, out var backendDevice))
             {
+                Logging.Verbose($"Removing evdev device {evdevPath}");
+
                 if (backendDevice != null)
                 {
                     QueueDeviceRemove(backendDevice.device);
@@ -195,7 +198,6 @@ namespace HIDrogen.Backend.Linux
                 }
 
                 m_DevicesBySyspath.Remove(syspath);
-                Logging.Verbose($"evdev device {evdevPath} removed");
             }
         }
 

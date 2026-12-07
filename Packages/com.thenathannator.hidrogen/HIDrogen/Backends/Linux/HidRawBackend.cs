@@ -184,6 +184,8 @@ namespace HIDrogen.Backend.Linux
                     }
                 }
 
+                Logging.Verbose($"Adding hidraw device {hidrawPath}");
+
                 var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
 
                 if (!CollectDeviceInfo(udev, hidraw, out var deviceInfo) ||
@@ -227,7 +229,6 @@ namespace HIDrogen.Backend.Linux
                     return false;
                 }
 
-                Logging.Verbose($"hidraw device {hidrawPath} added");
                 return true;
             }
         }
@@ -247,6 +248,8 @@ namespace HIDrogen.Backend.Linux
                     hidrawPath != null &&
                     m_DevicesBySyspath.TryGetValue(syspath, out var backendDevices))
                 {
+                    Logging.Verbose($"Removing hidraw device {hidrawPath}");
+
                     foreach (var dev in backendDevices)
                     {
                         if (dev != null)
@@ -258,7 +261,6 @@ namespace HIDrogen.Backend.Linux
 
                     backendDevices.Clear();
                     m_DevicesBySyspath.Remove(syspath);
-                    Logging.Verbose($"hidraw device {hidrawPath} removed");
                 }
             }
         }

@@ -219,7 +219,9 @@ namespace HIDrogen.Backend.Linux
                     return false;
                 }
 
-                // From this point on, no more false returns should occur, as these
+                Logging.Verbose($"Adding Steam evdev device {device.get_devnode().ToString()}");
+
+                // From this point on, no more `false` returns should occur, as these
                 // virtual controllers should *never* be managed by any other backend
                 QueueDeviceAdd(udev, parent, device);
             }
@@ -256,7 +258,9 @@ namespace HIDrogen.Backend.Linux
             {
                 if (m_Devices[slot] == device)
                 {
-                    RemoveFromEvdev(udev, m_Devices[slot], slot);
+                    Logging.Verbose($"Removing Steam evdev device {device.get_devnode().ToString()}");
+
+                    RemoveFromEvdev(udev, device, slot);
                     m_Devices[slot]?.Dispose();
                     m_Devices[slot] = null;
                 }
