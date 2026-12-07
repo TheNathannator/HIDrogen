@@ -183,7 +183,7 @@ namespace HIDrogen.Backend.Linux
                 return;
             }
 
-            if (m_Devices.Length < slot + 1)
+            if (slot >= m_Devices.Length)
             {
                 Array.Resize(ref m_Devices, slot + 1);
             }
@@ -353,7 +353,7 @@ namespace HIDrogen.Backend.Linux
                 {
                     if (slot >= 0)
                     {
-                        if (m_DeviceInfo.Length < slot + 1)
+                        if (slot >= m_DeviceInfo.Length)
                         {
                             Array.Resize(ref m_DeviceInfo, slot + 1);
                         }
