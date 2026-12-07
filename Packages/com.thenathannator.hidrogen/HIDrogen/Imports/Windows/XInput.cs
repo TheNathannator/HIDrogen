@@ -189,7 +189,7 @@ namespace HIDrogen.Imports.Windows
             out XInputCapabilities Capabilities
         );
 
-        private NativeLibrary m_Library;
+        private LowLevel.NativeLibrary m_Library;
 
         private XInputGetState m_GetState;
         private XInputSetState m_SetState;
@@ -197,8 +197,8 @@ namespace HIDrogen.Imports.Windows
 
         public XInput()
         {
-            if (!NativeLibrary.TryLoad("xinput1_4.dll", out m_Library) &&
-                !NativeLibrary.TryLoad("xinput1_3.dll", out m_Library))
+            if (!LowLevel.NativeLibrary.TryLoad("xinput1_4.dll", out m_Library) &&
+                !LowLevel.NativeLibrary.TryLoad("xinput1_3.dll", out m_Library))
             {
                 // We don't attempt for xinput9_1_0.dll here, as that will only report devices as gamepads
                 throw new DllNotFoundException("Failed to load XInput!");
