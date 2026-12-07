@@ -177,18 +177,7 @@ namespace HIDrogen.Backend.Linux
                 return;
             }
 
-            // "Microsoft X-Box 360 pad 0"
-            // SDL only looks for "pad " when getting the index
-            const string slotNumPrefix = "pad ";
-            int index = name.IndexOf(slotNumPrefix);
-            if (index < 0)
-            {
-                Logging.Warning($"Could not find slot number for Steam virtual controller {name}");
-                return;
-            }
-
-            index += slotNumPrefix.Length;
-            if (!NumberUtils.TryParseIntegerI32(name.Substring(index), out int slot))
+            if (!ParseSlotNumber(name, out int slot))
             {
                 Logging.Warning($"Could not parse slot number for Steam virtual controller {name}");
                 return;
@@ -285,6 +274,23 @@ namespace HIDrogen.Backend.Linux
         {
             return vendorId == SteamVirtualController.VendorId &&
                 productId == SteamVirtualController.ProductId;
+        }
+
+        private static bool ParseSlotNumber(string name, out int slot)
+        {
+            slot = -1;
+
+            // "Microsoft X-Box 360 pad 0"
+            // SDL only looks for "pad " when getting the index
+            const string slotNumPrefix = "pad ";
+            int index = name.IndexOf(slotNumPrefix);
+            if (index < 0)
+            {
+                return false;
+            }
+
+            index += slotNumPrefix.Length;
+            return NumberUtils.TryParseIntegerI32(name.Substring(index), out slot);
         }
 
         public bool GetVirtualDeviceInfo(
