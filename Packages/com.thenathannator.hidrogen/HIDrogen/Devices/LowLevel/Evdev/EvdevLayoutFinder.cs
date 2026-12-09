@@ -162,6 +162,7 @@ namespace HIDrogen.Devices.LowLevel
                 float match = registration.matcher.MatchPercentage(description);
                 if (match <= 0)
                 {
+                    LayoutMatchDebug($"- {registration.layoutName} ({registration.matcher}): Description doesn't match");
                     continue;
                 }
 
@@ -176,7 +177,7 @@ namespace HIDrogen.Devices.LowLevel
                     float predicateMatch = registration.predicate(capabilities);
                     if (predicateMatch < 0)
                     {
-                        LayoutMatchDebug($"{registration.layoutName} ({registration.matcher}): Predicate doesn't match");
+                        LayoutMatchDebug($"- {registration.layoutName} ({registration.matcher}): Predicate doesn't match");
                         continue;
                     }
 
@@ -189,14 +190,14 @@ namespace HIDrogen.Devices.LowLevel
                     registration.layoutName == s_Registry[bestMatchIndex].layoutName &&
                     registration.settings.priority > bestPriority))
                 {
-                    LayoutMatchDebug($"{registration.layoutName} ({registration.matcher}): New best match (score {match}, priority {registration.settings.priority})");
+                    LayoutMatchDebug($"- {registration.layoutName} ({registration.matcher}): New best match (score {match}, priority {registration.settings.priority})");
                     bestMatch = match;
                     bestMatchIndex = i;
                     bestPriority = registration.settings.priority;
                 }
                 else
                 {
-                    LayoutMatchDebug($"{registration.layoutName} ({registration.matcher}): Matches but ranks lower (score {match}, priority {registration.settings.priority})");
+                    LayoutMatchDebug($"- {registration.layoutName} ({registration.matcher}): Matches but ranks lower (score {match}, priority {registration.settings.priority})");
                 }
             }
 
