@@ -288,23 +288,16 @@ namespace HIDrogen.Backend.Linux
             m_AddedToEvdev[slot] = true;
 
             var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
-            if (filter != null && GetVirtualDeviceInfo(device, out var steamInfo))
+            if (filter != null &&
+                GetVirtualDeviceInfo(device, out var steamInfo) &&
+                // Name is deliberately omitted, in case the provided name ends up matching a banned pattern
+                // (we already know this is a gamepad, so it should never be invalid due to bans for other kinds of devices)
+                // product = steamInfo.name,
+                filter.IsDeviceAllowed(input_bus_type.USB, null, steamInfo.vendorId, steamInfo.productId))
             {
-                var deviceInfo = new LinuxDeviceInfo()
-                {
-                    // Name is deliberately omitted, in case the provided name ends up matching a banned pattern
-                    // (we already know this is a gamepad, so it should never be invalid due to bans for other kinds of devices)
-                    // product = steamInfo.name,
-                    vendorId = steamInfo.vendorId,
-                    productId = steamInfo.productId,
-                    steamDeviceType = steamInfo.type,
-                };
-                if (filter.IsDeviceAllowed(deviceInfo))
-                {
-                    // This device needs to be handled by the input system
-                    Logging.Verbose($"Ignoring Steam virtual gamepad for device that needs to be handled by us");
-                    return;
-                }
+                // This device needs to be handled by the input system
+                Logging.Verbose($"Ignoring Steam virtual gamepad for device that needs to be handled by us");
+                return;
             }
 
             BackendManager.TryGetBackend<EvdevBackend>().TryProbeAdd(udev, device);

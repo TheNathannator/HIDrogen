@@ -457,7 +457,17 @@ namespace HIDrogen.Backend.Linux
 
         public bool IsDeviceAllowed(in LinuxDeviceInfo deviceInfo)
         {
-            uint hwid = HWID(deviceInfo.vendorId, deviceInfo.productId);
+            return IsDeviceAllowed(
+                deviceInfo.busType,
+                deviceInfo.product,
+                deviceInfo.vendorId,
+                deviceInfo.productId
+            );
+        }
+
+        public bool IsDeviceAllowed(input_bus_type busType, string product, ushort vendorId, ushort productId)
+        {
+            uint hwid = HWID(vendorId, productId);
 
             // Explicit allowances
 
@@ -466,70 +476,50 @@ namespace HIDrogen.Backend.Linux
                 return true;
             }
 
-            switch (deviceInfo.driver)
-            {
-                case Udev.DriverXpad:
-                case Udev.DriverXpadNoOne:
-                {
-                    var subtype = (XInputDeviceSubType)deviceInfo.xusbSubtype;
-                    if (s_ForceAllowedXusbSubtypes.Contains(subtype))
-                    {
-                        return true;
-                    }
-                    break;
-                }
-                case Udev.DriverXoneMadCatzStratocaster:
-                case Udev.DriverXonePdpJaguar:
-                case Udev.DriverXoneMadCatzDrumkit:
-                {
-                    return true;
-                }
-            }
-
             // Explicit bans
 
-            if (s_BannedVendorIds.Contains(deviceInfo.vendorId) ||
+            if (s_BannedVendorIds.Contains(vendorId) ||
                 s_BannedHwids.Contains(hwid))
             {
-                Logging.Verbose($"Ignoring device due to banned hardware IDs: {deviceInfo.vendorId:X4}:{deviceInfo.productId:X4}");
+                Logging.Verbose($"Ignoring device due to banned hardware IDs: {vendorId:X4}:{productId:X4}");
                 return false;
             }
 
-            if (deviceInfo.busType == input_bus_type.USB && s_BannedUsbHwids.Contains(hwid))
+            if (busType == input_bus_type.USB && s_BannedUsbHwids.Contains(hwid))
             {
-                Logging.Verbose($"Ignoring device due to banned USB hardware IDs: {deviceInfo.vendorId:X4}:{deviceInfo.productId:X4}");
+                Logging.Verbose($"Ignoring device due to banned USB hardware IDs: {vendorId:X4}:{productId:X4}");
                 return false;
             }
 
             // Name bans
-            if (!string.IsNullOrEmpty(deviceInfo.product))
+            if (!string.IsNullOrEmpty(product))
             {
                 foreach (string beginning in s_DisallowedNameBeginnings)
                 {
-                    if (deviceInfo.product.StartsWith(beginning))
+                    if (product.StartsWith(beginning))
                     {
-                        Logging.Verbose($"Ignoring device due to banned name prefix: {deviceInfo.product}");
+                        Logging.Verbose($"Ignoring device due to banned name prefix: {product}");
                         return false;
                     }
                 }
 
                 foreach (string ending in s_DisallowedNameEndings)
                 {
-                    if (deviceInfo.product.EndsWith(ending))
+                    if (product.EndsWith(ending))
                     {
-                        Logging.Verbose($"Ignoring device due to banned name suffix: {deviceInfo.product}");
+                        Logging.Verbose($"Ignoring device due to banned name suffix: {product}");
                         return false;
                     }
                 }
 
                 // HACK (copied from SDL): Ipega gamepads have modes with keyboard keys in addition to gamepad controls
-                if (!deviceInfo.product.StartsWith("PG-"))
+                if (!product.StartsWith("PG-"))
                 {
                     foreach (string phrase in s_DisallowedNamePhrases)
                     {
-                        if (deviceInfo.product.Contains(phrase))
+                        if (product.Contains(phrase))
                         {
-                            Logging.Verbose($"Ignoring device due to banned name phrase: {deviceInfo.product}");
+                            Logging.Verbose($"Ignoring device due to banned name phrase: {product}");
                             return false;
                         }
                     }
@@ -539,7 +529,7 @@ namespace HIDrogen.Backend.Linux
             // External ignores
             if (m_IgnoredHwids.Contains(hwid))
             {
-                Logging.Verbose($"Ignoring device due to SDL_GAMECONTROLLER_IGNORE_DEVICES: {deviceInfo.vendorId:X4}:{deviceInfo.productId:X4}");
+                Logging.Verbose($"Ignoring device due to SDL_GAMECONTROLLER_IGNORE_DEVICES: {vendorId:X4}:{productId:X4}");
                 return false;
             }
 
