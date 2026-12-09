@@ -126,8 +126,6 @@ namespace HIDrogen.Backend.Linux
                 return false;
             }
 
-            Logging.Verbose($"Adding evdev device {evdevPath}");
-
             LinuxDeviceInfo deviceInfo;
             EvdevCapabilities capabilities;
             using (var evdevFd = Fcntl.open(evdevPath, Fcntl.O_RDONLY | Fcntl.O_CLOEXEC))
@@ -145,7 +143,7 @@ namespace HIDrogen.Backend.Linux
                 var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
 
                 if (!CollectDeviceInfo(udev, device, evdevFd, out deviceInfo) ||
-                    (filter != null && !filter.IsDeviceAllowed(deviceInfo)) ||
+                    (filter != null && !filter.IsDeviceAllowed(device, deviceInfo)) ||
                     !CreateEvdevCapabilities(udev, device, evdevFd, deviceInfo, out capabilities))
                 {
                     return false;
@@ -168,6 +166,7 @@ namespace HIDrogen.Backend.Linux
                 capabilities = capabilities,
             };
 
+            Logging.Verbose($"Adding evdev device {evdevPath}");
             if (!AddDeviceNow(description, context))
             {
                 return false;

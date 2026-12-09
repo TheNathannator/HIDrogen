@@ -456,9 +456,10 @@ namespace HIDrogen.Backend.Linux
             ParseHwid(index, hint.Length);
         }
 
-        public bool IsDeviceAllowed(in LinuxDeviceInfo deviceInfo)
+        public bool IsDeviceAllowed(udev_device device, in LinuxDeviceInfo deviceInfo)
         {
             return IsDeviceAllowed(
+                device,
                 deviceInfo.busType,
                 deviceInfo.product,
                 deviceInfo.vendorId,
@@ -466,8 +467,9 @@ namespace HIDrogen.Backend.Linux
             );
         }
 
-        public bool IsDeviceAllowed(input_bus_type busType, string product, ushort vendorId, ushort productId)
+        public bool IsDeviceAllowed(udev_device device, input_bus_type busType, string product, ushort vendorId, ushort productId)
         {
+            var devicePath = device.get_devnode();
             uint hwid = HWID(vendorId, productId);
 
             // Explicit allowances
@@ -482,13 +484,13 @@ namespace HIDrogen.Backend.Linux
             if (s_BannedVendorIds.Contains(vendorId) ||
                 s_BannedHwids.Contains(hwid))
             {
-                Logging.Verbose($"Ignoring device due to banned hardware IDs: {vendorId:X4}:{productId:X4}");
+                Logging.Verbose($"Ignoring device {devicePath.ToString()} due to banned hardware IDs: {vendorId:X4}:{productId:X4}");
                 return false;
             }
 
             if (busType == input_bus_type.USB && s_BannedUsbHwids.Contains(hwid))
             {
-                Logging.Verbose($"Ignoring device due to banned USB hardware IDs: {vendorId:X4}:{productId:X4}");
+                Logging.Verbose($"Ignoring device {devicePath.ToString()} due to banned USB hardware IDs: {vendorId:X4}:{productId:X4}");
                 return false;
             }
 
@@ -499,7 +501,7 @@ namespace HIDrogen.Backend.Linux
                 {
                     if (product.StartsWith(beginning))
                     {
-                        Logging.Verbose($"Ignoring device due to banned name prefix: {product}");
+                        Logging.Verbose($"Ignoring device {devicePath.ToString()} due to banned name prefix: {product}");
                         return false;
                     }
                 }
@@ -508,7 +510,7 @@ namespace HIDrogen.Backend.Linux
                 {
                     if (product.EndsWith(ending))
                     {
-                        Logging.Verbose($"Ignoring device due to banned name suffix: {product}");
+                        Logging.Verbose($"Ignoring device {devicePath.ToString()} due to banned name suffix: {product}");
                         return false;
                     }
                 }
@@ -520,7 +522,7 @@ namespace HIDrogen.Backend.Linux
                     {
                         if (product.Contains(phrase))
                         {
-                            Logging.Verbose($"Ignoring device due to banned name phrase: {product}");
+                            Logging.Verbose($"Ignoring device {devicePath.ToString()} due to banned name phrase: {product}");
                             return false;
                         }
                     }
@@ -530,7 +532,7 @@ namespace HIDrogen.Backend.Linux
             // External ignores
             if (m_IgnoredHwids.Contains(hwid))
             {
-                Logging.Verbose($"Ignoring device due to SDL_GAMECONTROLLER_IGNORE_DEVICES: {vendorId:X4}:{productId:X4}");
+                Logging.Verbose($"Ignoring device {devicePath.ToString()} due to SDL_GAMECONTROLLER_IGNORE_DEVICES: {vendorId:X4}:{productId:X4}");
                 return false;
             }
 

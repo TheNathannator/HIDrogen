@@ -225,8 +225,6 @@ namespace HIDrogen.Backend.Linux
                     return false;
                 }
 
-                Logging.Verbose($"Processing add for Steam evdev device {device.get_devnode().ToString()}");
-
                 // From this point on, no more `false` returns should occur, as these
                 // virtual controllers should *never* be managed by any other backend
                 QueueDeviceAdd(udev, parent, device);
@@ -255,6 +253,8 @@ namespace HIDrogen.Backend.Linux
             EnsureLength(ref m_DeviceInfo, slot + 1);
             EnsureLength(ref m_PreviousDeviceInfo, slot + 1);
 
+            Logging.Verbose($"Queuing add for Steam evdev device {device.get_devnode().ToString()}");
+
             // Make an owned copy of the device, as the one given to us will not persist past probing
             m_Devices[slot] = device.add_ref();
 
@@ -272,8 +272,6 @@ namespace HIDrogen.Backend.Linux
             {
                 if (m_Devices[slot] == device)
                 {
-                    Logging.Verbose($"Processing removal for Steam evdev device {device.get_devnode().ToString()}");
-
                     RemoveFromEvdev(udev, device, slot);
                     m_Devices[slot]?.Dispose();
                     m_Devices[slot] = null;
@@ -294,18 +292,18 @@ namespace HIDrogen.Backend.Linux
                     // Name is deliberately omitted, in case the provided name ends up matching a banned pattern
                     // (we already know this is a gamepad, so it should never be invalid due to bans for other kinds of devices)
                     // product = steamInfo.name,
-                    filter.IsDeviceAllowed(input_bus_type.USB, null, steamInfo.vendorId, steamInfo.productId))
+                    filter.IsDeviceAllowed(device, input_bus_type.USB, null, steamInfo.vendorId, steamInfo.productId))
                 {
                     // This device needs to be handled by the input system
                     Logging.Verbose(
-                        $"Ignoring Steam virtual gamepad for device that needs to be handled by us " +
+                        $"Ignoring Steam evdev device for device that needs to be handled by us " +
                         $"(real device: {steamInfo.vendorId:X4}:{steamInfo.productId:X4}, {steamInfo.name})"
                     );
                     return;
                 }
 
                 Logging.Verbose(
-                    $"Adding Steam virtual gamepad {device.get_devnode().ToString()} " +
+                    $"Adding Steam evdev device {device.get_devnode().ToString()} " +
                     $"(real device: {steamInfo.vendorId:X4}:{steamInfo.productId:X4}, {steamInfo.name})"
                 );
             }
@@ -321,7 +319,7 @@ namespace HIDrogen.Backend.Linux
             if (GetVirtualDeviceInfo(device, out var steamInfo))
             {
                 Logging.Verbose(
-                    $"Removing Steam virtual gamepad {device.get_devnode().ToString()} " +
+                    $"Removing Steam evdev device {device.get_devnode().ToString()} " +
                     $"(real device: {steamInfo.vendorId:X4}:{steamInfo.productId:X4}, {steamInfo.name})"
                 );
             }

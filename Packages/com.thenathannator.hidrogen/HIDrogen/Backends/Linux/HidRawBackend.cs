@@ -184,16 +184,16 @@ namespace HIDrogen.Backend.Linux
                     }
                 }
 
-                Logging.Verbose($"Adding hidraw device {hidrawPath}");
-
                 var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
 
                 if (!CollectDeviceInfo(udev, hidraw, out var deviceInfo) ||
-                    (filter != null && !filter.IsDeviceAllowed(deviceInfo)) ||
+                    (filter != null && !filter.IsDeviceAllowed(hidraw, deviceInfo)) ||
                     !ParseReportDescriptor(hidraw, out var descriptor))
                 {
                     return false;
                 }
+
+                Logging.Verbose($"Adding hidraw device {hidrawPath}");
 
                 // Each top-level collection should logically be treated as its own device
                 for (int i = 0; i < descriptor.collections.Length; i++)
