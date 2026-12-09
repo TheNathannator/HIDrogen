@@ -344,6 +344,7 @@ namespace HIDrogen.Backend.Linux
             HWID(0x3651, 0x8610), // PS5 Wireless Blue SG Guitar
 
             // RedOctane Games
+            HWID(0x3958, 0x1000), // PC2 Kramer
             HWID(0x3958, 0x4161), // Xbox/PC1 Kramer
             HWID(0x3958, 0x5500), // PS4 Kramer
             HWID(0x3958, 0x5600), // PS5 Kramer
