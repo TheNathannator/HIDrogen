@@ -320,8 +320,8 @@ namespace HIDrogen.Backend.Linux
 
         public static bool IsVirtualController(ushort vendorId, ushort productId)
         {
-            return vendorId == SteamVirtualController.VendorId &&
-                productId == SteamVirtualController.ProductId;
+            return vendorId == EvdevSteamVirtualController.VendorId &&
+                productId == EvdevSteamVirtualController.ProductId;
         }
 
         private static bool ParseSlotNumber(string name, out int slot)

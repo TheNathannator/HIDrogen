@@ -81,7 +81,6 @@ namespace HIDrogen.Devices.LowLevel
 
     public struct EvdevLayoutSettings
     {
-        public string displayName;
         public int priority;
     }
 
@@ -166,15 +165,6 @@ namespace HIDrogen.Devices.LowLevel
                     continue;
                 }
 
-                if (!string.IsNullOrEmpty(registration.settings.displayName))
-                {
-                    LayoutMatchDebug($"Trying {registration.layoutName} ({registration.settings.displayName})...");
-                }
-                else
-                {
-                    LayoutMatchDebug($"Trying {registration.layoutName}...");
-                }
-
                 if (!registration.mappings.IsCompatible(capabilities))
                 {
                     // IsCompatible logs a reason alreaady
@@ -186,7 +176,7 @@ namespace HIDrogen.Devices.LowLevel
                     float predicateMatch = registration.predicate(capabilities);
                     if (predicateMatch < 0)
                     {
-                        LayoutMatchDebug("- Predicate doesn't match");
+                        LayoutMatchDebug($"{registration.layoutName} ({registration.matcher}): Predicate doesn't match");
                         continue;
                     }
 
@@ -199,14 +189,14 @@ namespace HIDrogen.Devices.LowLevel
                     registration.layoutName == s_Registry[bestMatchIndex].layoutName &&
                     registration.settings.priority > bestPriority))
                 {
-                    LayoutMatchDebug($"- New best match (score {match}, priority {registration.settings.priority})");
+                    LayoutMatchDebug($"{registration.layoutName} ({registration.matcher}): New best match (score {match}, priority {registration.settings.priority})");
                     bestMatch = match;
                     bestMatchIndex = i;
                     bestPriority = registration.settings.priority;
                 }
                 else
                 {
-                    LayoutMatchDebug($"- Matches but ranks lower (score {match}, priority {registration.settings.priority})");
+                    LayoutMatchDebug($"{registration.layoutName} ({registration.matcher}): Matches but ranks lower (score {match}, priority {registration.settings.priority})");
                 }
             }
 
@@ -218,22 +208,10 @@ namespace HIDrogen.Devices.LowLevel
             {
                 var registration = s_Registry[bestMatchIndex];
 
-                if (!string.IsNullOrEmpty(registration.settings.displayName))
-                {
-                    LayoutMatchDebug($"Using layout {registration.layoutName} ({registration.settings.displayName})...");
-                }
-                else
-                {
-                    LayoutMatchDebug($"Using layout {registration.layoutName}...");
-                }
+                LayoutMatchDebug($"Using layout {registration.layoutName} ({registration.matcher})...");
 
                 if (registration.isStatic)
                 {
-                    if (string.IsNullOrEmpty(registration.settings.displayName))
-                    {
-                        description.product = registration.settings.displayName;
-                    }
-
                     // This layout is statically-mapped, skip dynamic layout creation
                     return registration.layoutName;
                 }
@@ -241,10 +219,6 @@ namespace HIDrogen.Devices.LowLevel
                 layoutName = registration.layoutName;
                 baseLayout = registration.layoutName;
                 mappings = registration.mappings;
-                if (string.IsNullOrEmpty(displayName))
-                {
-                    displayName = registration.settings.displayName;
-                }
             }
             else
             {
@@ -258,9 +232,9 @@ namespace HIDrogen.Devices.LowLevel
                 layoutName += $"::{SanitizeName(description.manufacturer)}";
             }
 
-            if (!string.IsNullOrEmpty(displayName))
+            if (!string.IsNullOrEmpty(description.product))
             {
-                layoutName += $"::{SanitizeName(displayName)}";
+                layoutName += $"::{SanitizeName(description.product)}";
             }
 
             string SanitizeName(string name)
@@ -289,7 +263,7 @@ namespace HIDrogen.Devices.LowLevel
             var builder = new EvdevLayoutBuilder()
             {
                 layoutName = layoutName,
-                layoutDisplayName = displayName,
+                layoutDisplayName = description.product,
                 baseLayout = baseLayout,
                 capabilities = capabilities,
                 mappings = mappings,

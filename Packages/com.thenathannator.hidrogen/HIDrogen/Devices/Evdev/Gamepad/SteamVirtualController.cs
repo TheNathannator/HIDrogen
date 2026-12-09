@@ -11,7 +11,7 @@ namespace HIDrogen.Devices
     using static DisplayNames;
 
     [InputControlLayout(hideInUI = true, displayName = "Steam Virtual Controller")]
-    internal sealed class SteamVirtualController : Gamepad
+    internal class EvdevSteamVirtualController : Gamepad
     {
         public const ushort VendorId = 0x28DE;
         public const ushort ProductId = 0x11FF;
@@ -85,42 +85,89 @@ namespace HIDrogen.Devices
                 .WithKey(input_key_code.BTN_THUMB_R, (RightStickPress, DisplayRightStickPress));
 
             // Default layout
-            EvdevLayoutFinder.RegisterLayout<SteamVirtualController>(
+            EvdevLayoutFinder.RegisterLayout<EvdevSteamVirtualController>(
                 xboxMappings,
                 new EvdevDeviceMatcher()
                     .WithHardwareIds(VendorId, ProductId)
             );
 
-            // Device types
-            var deviceTypes = new (SteamDeviceType type, EvdevDeviceMapping mappings, string displayName)[]
+            void RegisterDeviceType<TDevice>(SteamDeviceType type, EvdevDeviceMapping mappings)
+                where TDevice : InputDevice
             {
-                (SteamDeviceType.Unknown, xboxMappings, "Steam Virtual Controller"),
-                (SteamDeviceType.Standard, xboxMappings, "Steam Virtual Controller"),
-                (SteamDeviceType.Xbox360, xboxMappings, "Xbox 360 Controller"),
-                (SteamDeviceType.XboxOne, xboxMappings, "Xbox One Controller"),
-                (SteamDeviceType.PS3, psMappings, "PlayStation 3 Controller"),
-                (SteamDeviceType.PS4, psMappings, "PlayStation 4 Controller"),
-                (SteamDeviceType.PS5, psMappings, "PlayStation 5 Controller"),
-                (SteamDeviceType.SwitchPro, switchMappings, "Switch Pro Controller"),
-                (SteamDeviceType.JoyconLeft, switchMappings, "Left Joy-Con"),
-                (SteamDeviceType.JoyconRight, switchMappings, "Right Joy-Con"),
-                (SteamDeviceType.JoyconPair, switchMappings, "Joy-Con Pair"),
-                (SteamDeviceType.Gamecube, xboxMappings, "Gamecube Controller"),
-                (SteamDeviceType.Steam, xboxMappings, "Steam Controller"),
-            };
-            foreach (var (type, mappings, displayName) in deviceTypes)
-            {
-                EvdevLayoutFinder.RegisterLayout<SteamVirtualController>(
+                EvdevLayoutFinder.RegisterLayout<EvdevSteamVirtualController>(
                     mappings,
                     new EvdevDeviceMatcher()
                         .WithHardwareIds(VendorId, ProductId)
-                        .WithSteamDeviceType(type),
-                    settings: new EvdevLayoutSettings()
-                    {
-                        displayName = displayName,
-                    }
+                        .WithSteamDeviceType(type)
                 );
             }
+
+            // Device types
+            RegisterDeviceType<EvdevSteamVirtualController>(SteamDeviceType.Unknown, xboxMappings);
+            RegisterDeviceType<EvdevSteamVirtualController>(SteamDeviceType.Standard, xboxMappings);
+            RegisterDeviceType<EvdevXbox360VirtualController>(SteamDeviceType.Xbox360, xboxMappings);
+            RegisterDeviceType<EvdevXboxOneVirtualController>(SteamDeviceType.XboxOne, xboxMappings);
+            RegisterDeviceType<EvdevPS3VirtualController>(SteamDeviceType.PS3, psMappings);
+            RegisterDeviceType<EvdevPS4VirtualController>(SteamDeviceType.PS4, psMappings);
+            RegisterDeviceType<EvdevPS5VirtualController>(SteamDeviceType.PS5, psMappings);
+            RegisterDeviceType<EvdevSwitchProVirtualController>(SteamDeviceType.SwitchPro, switchMappings);
+            RegisterDeviceType<EvdevJoyConLeftVirtualController>(SteamDeviceType.JoyconLeft, switchMappings);
+            RegisterDeviceType<EvdevJoyConRightVirtualController>(SteamDeviceType.JoyconRight, switchMappings);
+            RegisterDeviceType<EvdevJoyConPairVirtualController>(SteamDeviceType.JoyconPair, switchMappings);
+            RegisterDeviceType<EvdevGamecubeVirtualController>(SteamDeviceType.Gamecube, xboxMappings);
+            RegisterDeviceType<EvdevSteamVirtualController>(SteamDeviceType.Steam, xboxMappings);
         }
+    }
+
+    // These different layouts are used pretty much solely to change the default display name
+
+    [InputControlLayout(hideInUI = true, displayName = "Xbox 360 Controller")]
+    internal sealed class EvdevXbox360VirtualController : EvdevSteamVirtualController
+    {
+    }
+
+    [InputControlLayout(hideInUI = true, displayName = "Xbox One Controller")]
+    internal sealed class EvdevXboxOneVirtualController : EvdevSteamVirtualController
+    {
+    }
+
+    [InputControlLayout(hideInUI = true, displayName = "PlayStation 3 Controller")]
+    internal sealed class EvdevPS3VirtualController : EvdevSteamVirtualController
+    {
+    }
+
+    [InputControlLayout(hideInUI = true, displayName = "PlayStation 4 Controller")]
+    internal sealed class EvdevPS4VirtualController : EvdevSteamVirtualController
+    {
+    }
+
+    [InputControlLayout(hideInUI = true, displayName = "PlayStation 5 Controller")]
+    internal sealed class EvdevPS5VirtualController : EvdevSteamVirtualController
+    {
+    }
+
+    [InputControlLayout(hideInUI = true, displayName = "Switch Pro Controller")]
+    internal sealed class EvdevSwitchProVirtualController : EvdevSteamVirtualController
+    {
+    }
+
+    [InputControlLayout(hideInUI = true, displayName = "Left Joy-Con")]
+    internal sealed class EvdevJoyConLeftVirtualController : EvdevSteamVirtualController
+    {
+    }
+
+    [InputControlLayout(hideInUI = true, displayName = "Right Joy-Con")]
+    internal sealed class EvdevJoyConRightVirtualController : EvdevSteamVirtualController
+    {
+    }
+
+    [InputControlLayout(hideInUI = true, displayName = "Joy-Con Pair")]
+    internal sealed class EvdevJoyConPairVirtualController : EvdevSteamVirtualController
+    {
+    }
+
+    [InputControlLayout(hideInUI = true, displayName = "Gamecube Controller")]
+    internal sealed class EvdevGamecubeVirtualController : EvdevSteamVirtualController
+    {
     }
 }
