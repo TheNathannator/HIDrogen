@@ -162,7 +162,9 @@ namespace HIDrogen.Devices.LowLevel
                 float match = registration.matcher.MatchPercentage(description);
                 if (match <= 0)
                 {
-                    LayoutMatchDebug($"- {registration.layoutName} ({registration.matcher}): Description doesn't match");
+                    // This should only be enabled when troubleshooting layout matching issues;
+                    // it's way too overwhelming to keep generally
+                    // LayoutMatchDebug($"- {registration.layoutName} ({registration.matcher}): Description doesn't match");
                     continue;
                 }
 
