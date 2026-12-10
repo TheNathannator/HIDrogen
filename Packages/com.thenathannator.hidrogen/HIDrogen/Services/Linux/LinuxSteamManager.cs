@@ -251,16 +251,16 @@ namespace HIDrogen.Backend.Linux
                 return;
             }
 
+            EnsureLength(ref m_Devices, slot + 1);
+            EnsureLength(ref m_AddedToEvdev, slot + 1);
+            EnsureLength(ref m_DeviceInfo, slot + 1);
+            EnsureLength(ref m_PreviousDeviceInfo, slot + 1);
+
             if (m_Devices[slot] != null)
             {
                 Logging.Warning("Duplicate Steam device encountered");
                 return;
             }
-
-            EnsureLength(ref m_Devices, slot + 1);
-            EnsureLength(ref m_AddedToEvdev, slot + 1);
-            EnsureLength(ref m_DeviceInfo, slot + 1);
-            EnsureLength(ref m_PreviousDeviceInfo, slot + 1);
 
             Logging.Verbose($"Queuing add for Steam evdev device {device.get_devnode().ToString()}");
 
