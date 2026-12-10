@@ -53,6 +53,7 @@ namespace HIDrogen.Backend.Linux
     {
         private const int kDefaultControllerCount = 4;
         private const double kFileCheckInterval = 1.0;
+        private const double kDeferInfoDuration = 1.0;
 
         private udev_device[] m_Devices = new udev_device[kDefaultControllerCount];
         private bool[] m_AddedToEvdev = new bool[kDefaultControllerCount];
@@ -64,6 +65,9 @@ namespace HIDrogen.Backend.Linux
 
         private double m_LastFileCheckTime = double.MinValue;
         private DateTime m_LastFileModifiedTime = DateTime.MinValue;
+
+        private double m_DeferInfoChangeEnd = double.MinValue;
+        private bool m_DeferringInfoChange = false;
 
         private UdevDeviceMonitor m_DeviceMonitor;
 
@@ -150,11 +154,22 @@ namespace HIDrogen.Backend.Linux
             {
                 m_LastFileCheckTime = currentTime;
 
-                var modifiedTime = File.GetLastWriteTimeUtc(m_InfoPath);
+                var modifiedTime = File.GetLastWriteTime(m_InfoPath);
                 if (modifiedTime != m_LastFileModifiedTime)
                 {
-                    m_LastFileModifiedTime = modifiedTime;
-                    RefreshDeviceInfo();
+                    // Wait a bit after info changes before processing updates,
+                    // to debounce repeated changes and mitigate TOCTOU issues
+                    if (!m_DeferringInfoChange)
+                    {
+                        m_DeferringInfoChange = true;
+                        m_DeferInfoChangeEnd = currentTime + kDeferInfoDuration;
+                    }
+                    else if (currentTime >= m_DeferInfoChangeEnd)
+                    {
+                        m_DeferringInfoChange = false;
+                        m_LastFileModifiedTime = modifiedTime;
+                        RefreshDeviceInfo();
+                    }
                 }
             }
 
@@ -170,30 +185,18 @@ namespace HIDrogen.Backend.Linux
                     continue;
                 }
 
-                if (!m_AddedToEvdev[slot])
+                // Device info can change, be sure to re-add when it does
+                if (m_DeviceInfo[slot] != m_PreviousDeviceInfo[slot])
                 {
-                    Logging.Verbose($"Polling deferred addition for Steam device {device.get_devnode().ToString()}");
+                    Logging.Verbose($"Info changed for Steam device {device.get_devnode().ToString()}");
 
-                    // Wait for device info to arrive before adding new devices
-                    if (m_DeviceInfo[slot] != default)
+                    if (m_AddedToEvdev[slot])
                     {
-                        AddToEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
-                        m_PreviousDeviceInfo[slot] = m_DeviceInfo[slot];
-                    }
-
-                    continue;
-                }
-                else
-                {
-                    // Device info can change, be sure to re-add when it does
-                    if (m_DeviceInfo[slot] != m_PreviousDeviceInfo[slot])
-                    {
-                        Logging.Verbose($"Info changed for Steam device {device.get_devnode().ToString()}");
-
                         RemoveFromEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
-                        AddToEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
-                        m_PreviousDeviceInfo[slot] = m_DeviceInfo[slot];
                     }
+
+                    AddToEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
+                    m_PreviousDeviceInfo[slot] = m_DeviceInfo[slot];
                 }
             }
         }
@@ -248,6 +251,12 @@ namespace HIDrogen.Backend.Linux
                 return;
             }
 
+            if (m_Devices[slot] != null)
+            {
+                Logging.Warning("Duplicate Steam device encountered");
+                return;
+            }
+
             EnsureLength(ref m_Devices, slot + 1);
             EnsureLength(ref m_AddedToEvdev, slot + 1);
             EnsureLength(ref m_DeviceInfo, slot + 1);
@@ -291,8 +300,7 @@ namespace HIDrogen.Backend.Linux
                 if (filter != null &&
                     // Name is deliberately omitted, in case the provided name ends up matching a banned pattern
                     // (we already know this is a gamepad, so it should never be invalid due to bans for other kinds of devices)
-                    // product = steamInfo.name,
-                    filter.IsDeviceAllowed(device, input_bus_type.USB, null, steamInfo.vendorId, steamInfo.productId))
+                    filter.IsDeviceAllowed(device, input_bus_type.USB, null, steamInfo.vendorId, steamInfo.productId, false))
                 {
                     // This device needs to be handled by the input system
                     Logging.Verbose(
