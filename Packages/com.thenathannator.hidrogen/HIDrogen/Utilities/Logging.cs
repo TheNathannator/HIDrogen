@@ -13,18 +13,45 @@ namespace HIDrogen
 {
     internal static class Logging
     {
+        private static string MakeLog(string category, string message)
+        {
+#if DEVELOPMENT_BUILD
+            return $"[HIDrogen] [{DateTime.Now:HH:mm:ss.fff}] [{category}] {message}";
+#else
+            return $"[HIDrogen] {message}";
+#endif
+        }
+
         public static void Message(string message)
-            => Debug.Log($"[HIDrogen] {message}");
+        {
+            Debug.Log(MakeLog("Info", message));
+        }
 
         public static void Warning(string message)
-            => Debug.LogWarning($"[HIDrogen] {message}");
+        {
+            Debug.LogWarning(MakeLog("Warning", message));
+        }
 
         public static void Error(string message)
-            => Debug.LogError($"[HIDrogen] {message}");
+        {
+            Debug.LogError(MakeLog("Error", message));
+        }
 
         public static void Exception(string message, Exception ex)
         {
-            Debug.LogError($"[HIDrogen] {message}");
+            Debug.LogError(MakeLog("Exception", message));
+            Debug.LogException(ex);
+        }
+
+        [Conditional("HIDROGEN_VERBOSE_LOGGING")]
+        public static void Verbose(string message)
+        {
+            Debug.Log(MakeLog("Verbose", message));
+        }
+
+        [Conditional("HIDROGEN_VERBOSE_LOGGING")]
+        public static void Verbose(Exception ex)
+        {
             Debug.LogException(ex);
         }
 
@@ -57,14 +84,6 @@ namespace HIDrogen
 #endif
 
         public static void LastError(string message)
-            => Debug.LogError($"[HIDrogen] {MakeLastErrorMessage(message)}");
-
-        [Conditional("HIDROGEN_VERBOSE_LOGGING")]
-        public static void Verbose(string message)
-            => Message(message);
-
-        [Conditional("HIDROGEN_VERBOSE_LOGGING")]
-        public static void Verbose(Exception ex)
-            => Message(ex.ToString());
+            => Error(MakeLastErrorMessage(message));
     }
 }
