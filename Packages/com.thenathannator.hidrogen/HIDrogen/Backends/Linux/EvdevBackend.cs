@@ -345,6 +345,16 @@ namespace HIDrogen.Backend.Linux
                 deviceInfo.manufacturer = usb_device.get_sysattr_value("manufacturer").ToString();
                 deviceInfo.product = usb_device.get_sysattr_value("product").ToString();
 
+                // Drivers such as xpad leave the evdev uniq string empty
+                if (string.IsNullOrWhiteSpace(deviceInfo.serial))
+                {
+                    var serial_attr = usb_device.get_sysattr_value("serial");
+                    if (!serial_attr.IsInvalid)
+                    {
+                        deviceInfo.serial = serial_attr.ToString();
+                    }
+                }
+
                 // Device-specific fixups
 
                 // XUSB via xpad
