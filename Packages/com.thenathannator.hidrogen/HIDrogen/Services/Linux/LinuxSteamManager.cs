@@ -418,6 +418,11 @@ namespace HIDrogen.Backend.Linux
         {
             Logging.Verbose("Refreshing Steam device info");
 
+            for (int i = 0; i < m_DeviceInfo.Length; i++)
+            {
+                m_DeviceInfo[i] = default;
+            }
+
             using (var file = File.OpenText(m_InfoPath))
             {
                 // Example file:
