@@ -203,51 +203,35 @@ namespace HIDrogen.Backend.Linux
 
         public bool ProbeDeviceAdd(udev_context udev, udev_device device)
         {
-            if (device.get_subsystem().ToString() != Udev.SubsystemInput)
+            if (!IsVirtualController(device))
             {
                 return false;
             }
 
-            // We only want the evdev node here, since that's what will be passed to the evdev backend later
-            string sysname = device.get_sysname().ToString();
-            if (sysname == null || !sysname.StartsWith("event"))
-            {
-                return false;
-            }
-
-            // The parent device is where all the relevant info we need resides
-            using (var parent = device.get_parent())
-            {
-                string vendorIdStr = parent.get_sysattr_value("id/vendor").ToString();
-                string productIdStr = parent.get_sysattr_value("id/product").ToString();
-
-                ushort vendorId = NumberUtils.ParseHexU16(vendorIdStr);
-                ushort productId = NumberUtils.ParseHexU16(productIdStr);
-                if (!IsVirtualController(vendorId, productId))
-                {
-                    return false;
-                }
-
-                // From this point on, no more `false` returns should occur, as these
-                // virtual controllers should *never* be managed by any other backend
-                QueueDeviceAdd(udev, parent, device);
-            }
-
+            // From this point on, the device should always be claimed;
+            // these virtual controllers should *never* be managed by any other backend
+            QueueDeviceAdd(udev, device);
             return true;
         }
 
-        private void QueueDeviceAdd(udev_context udev, udev_device parent, udev_device device)
+        public void ProbeDeviceRemove(udev_context udev, udev_device device)
         {
-            string name = parent.get_sysattr_value("name").ToString();
-            if (string.IsNullOrEmpty(name))
+            if (!IsVirtualController(device) ||
+                !GetSlotNumber(device, out int slot))
             {
-                Logging.Warning($"No name available for Steam virtual controller {device.get_devpath().ToString()}");
                 return;
             }
 
-            if (!ParseSlotNumber(name, out int slot))
+            RemoveFromEvdev(udev, m_Devices[slot], slot);
+            m_Devices[slot]?.Dispose();
+            m_Devices[slot] = null;
+        }
+
+        private void QueueDeviceAdd(udev_context udev, udev_device device)
+        {
+            if (!GetSlotNumber(device, out int slot))
             {
-                Logging.Warning($"Could not parse slot number for Steam virtual controller {name}");
+                Logging.Warning($"Could not parse slot number for Steam virtual controller {device.get_devnode().ToString()}");
                 return;
             }
 
@@ -273,19 +257,6 @@ namespace HIDrogen.Backend.Linux
 
             // Adding is deferred to after info has been retrieved
             // AddToEvdev(udev, m_Devices[slot]);
-        }
-
-        public void ProbeDeviceRemove(udev_context udev, udev_device device)
-        {
-            for (int slot = 0; slot < m_Devices.Length; slot++)
-            {
-                if (m_Devices[slot] == device)
-                {
-                    RemoveFromEvdev(udev, device, slot);
-                    m_Devices[slot]?.Dispose();
-                    m_Devices[slot] = null;
-                }
-            }
         }
 
         private void AddToEvdev(udev_context udev, udev_device device, int slot)
@@ -358,6 +329,55 @@ namespace HIDrogen.Backend.Linux
             return NumberUtils.TryParseIntegerI32(name.Substring(index), out slot);
         }
 
+        private static bool IsVirtualController(udev_device device)
+        {
+            if (device.get_subsystem().ToString() != Udev.SubsystemInput)
+            {
+                return false;
+            }
+
+            // We only want the evdev node here, since that's what will be passed to the evdev backend later
+            string sysname = device.get_sysname().ToString();
+            if (sysname == null || !sysname.StartsWith("event"))
+            {
+                return false;
+            }
+
+            // The parent device is where all the relevant info we need resides
+            using (var parent = device.get_parent())
+            {
+                string vendorIdStr = parent.get_sysattr_value("id/vendor").ToString();
+                string productIdStr = parent.get_sysattr_value("id/product").ToString();
+
+                ushort vendorId = NumberUtils.ParseHexU16(vendorIdStr);
+                ushort productId = NumberUtils.ParseHexU16(productIdStr);
+                return IsVirtualController(vendorId, productId);
+            }
+        }
+
+        private static bool GetSlotNumber(udev_device device, out int slot)
+        {
+            slot = -1;
+
+            using (var parent = device.get_parent())
+            {
+                string name = parent.get_sysattr_value("name").ToString();
+                if (string.IsNullOrEmpty(name))
+                {
+                    Logging.Warning($"No name available for Steam virtual controller {device.get_devpath().ToString()}");
+                    return false;
+                }
+
+                if (!ParseSlotNumber(name, out slot))
+                {
+                    Logging.Warning($"Could not parse slot number for Steam virtual controller {name}");
+                    return false;
+                }
+
+                return true;
+            }
+        }
+
         private static void EnsureLength<T>(ref T[] array, int length)
         {
             if (length > array.Length)
@@ -371,28 +391,27 @@ namespace HIDrogen.Backend.Linux
             out SteamDeviceInfo info
         )
         {
-            for (int slot = 0; slot < m_Devices.Length; slot++)
+            if (!IsVirtualController(device) ||
+                !GetSlotNumber(device, out int slot))
             {
-                if (m_Devices[slot] == device)
-                {
-                    EnsureLength(ref m_DeviceInfo, slot + 1);
-                    if (m_DeviceInfo[slot] == default)
-                    {
-                        Logging.Warning(
-                            $"Info for virtual gamepad slot {slot + 1} has not been retrieved yet! " +
-                            "Device probing should have been deferred until this was retrieved..."
-                        );
-                        info = default;
-                        return false;
-                    }
-
-                    info = m_DeviceInfo[slot];
-                    return true;
-                }
+                info = default;
+                return false;
             }
 
-            info = default;
-            return false;
+            EnsureLength(ref m_DeviceInfo, slot + 1);
+
+            if (m_DeviceInfo[slot] == default)
+            {
+                Logging.Warning(
+                    $"Info for virtual gamepad slot {slot + 1} has not been retrieved yet! " +
+                    "Device probing should have been deferred until this was retrieved..."
+                );
+                info = default;
+                return false;
+            }
+
+            info = m_DeviceInfo[slot];
+            return true;
         }
 
         private void RefreshDeviceInfo()
