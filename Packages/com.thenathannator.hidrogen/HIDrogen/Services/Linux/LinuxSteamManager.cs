@@ -1,5 +1,6 @@
 #if UNITY_STANDALONE_LINUX
 using System;
+using System.Collections.Generic;
 using System.IO;
 using HIDrogen.Devices;
 using HIDrogen.Devices.LowLevel;
@@ -51,15 +52,22 @@ namespace HIDrogen.Backend.Linux
     internal class LinuxSteamManager : ICustomInputService,
         IUdevProbe
     {
+        private class DeviceInstance
+        {
+            public udev_device device;
+            public int slot;
+            public SteamDeviceInfo activeInfo;
+            public bool addedToEvdev;
+        }
+
         private const int kDefaultControllerCount = 4;
         private const double kFileCheckInterval = 1.0;
         private const double kDeferInfoDuration = 1.0;
 
-        private udev_device[] m_Devices = new udev_device[kDefaultControllerCount];
-        private bool[] m_AddedToEvdev = new bool[kDefaultControllerCount];
+        private readonly Dictionary<string, DeviceInstance> m_DevicesBySyspath
+            = new Dictionary<string, DeviceInstance>();
 
         private SteamDeviceInfo[] m_DeviceInfo = new SteamDeviceInfo[kDefaultControllerCount];
-        private SteamDeviceInfo[] m_PreviousDeviceInfo = new SteamDeviceInfo[kDefaultControllerCount];
 
         private string m_InfoPath;
 
@@ -116,27 +124,11 @@ namespace HIDrogen.Backend.Linux
 
         void ICustomInputService.Stop()
         {
-            for (int i = 0; i < m_Devices.Length; i++)
+            foreach (var instance in m_DevicesBySyspath.Values)
             {
-                m_Devices[i]?.Dispose();
-                m_Devices[i] = null;
+                instance.device?.Dispose();
             }
-            m_Devices = Array.Empty<udev_device>();
-
-            for (int i = 0; i < m_AddedToEvdev.Length; i++)
-            {
-                m_AddedToEvdev[i] = false;
-            }
-
-            for (int i = 0; i < m_DeviceInfo.Length; i++)
-            {
-                m_DeviceInfo[i] = default;
-            }
-
-            for (int i = 0; i < m_PreviousDeviceInfo.Length; i++)
-            {
-                m_PreviousDeviceInfo[i] = default;
-            }
+            m_DevicesBySyspath.Clear();
 
             m_DeviceInfo = Array.Empty<SteamDeviceInfo>();
         }
@@ -159,44 +151,39 @@ namespace HIDrogen.Backend.Linux
                 {
                     // Wait a bit after info changes before processing updates,
                     // to debounce repeated changes and mitigate TOCTOU issues
-                    if (!m_DeferringInfoChange)
-                    {
-                        m_DeferringInfoChange = true;
-                        m_DeferInfoChangeEnd = currentTime + kDeferInfoDuration;
-                    }
-                    else if (currentTime >= m_DeferInfoChangeEnd)
-                    {
-                        m_DeferringInfoChange = false;
+                    // if (!m_DeferringInfoChange)
+                    // {
+                    //     m_DeferringInfoChange = true;
+                    //     m_DeferInfoChangeEnd = currentTime + kDeferInfoDuration;
+                    // }
+                    // else if (currentTime >= m_DeferInfoChangeEnd)
+                    // {
+                    //     m_DeferringInfoChange = false;
                         m_LastFileModifiedTime = modifiedTime;
                         RefreshDeviceInfo();
-                    }
+                    // }
                 }
             }
 
-            EnsureLength(ref m_AddedToEvdev, m_Devices.Length);
-            EnsureLength(ref m_DeviceInfo, m_Devices.Length);
-            EnsureLength(ref m_PreviousDeviceInfo, m_Devices.Length);
-
-            for (int slot = 0; slot < m_Devices.Length; slot++)
+            foreach (var instance in m_DevicesBySyspath.Values)
             {
-                var device = m_Devices[slot];
-                if (device == null)
+                EnsureLength(ref m_DeviceInfo, instance.slot + 1);
+
+                var currentInfo = m_DeviceInfo[instance.slot];
+
+                // Device info can change
+                if (instance.addedToEvdev && instance.activeInfo != currentInfo)
                 {
-                    continue;
+                    DisconnectFromEvdev(m_DeviceMonitor.udev, instance.device, instance.slot);
+                    instance.activeInfo = default;
+                    instance.addedToEvdev = false;
                 }
 
-                // Device info can change, be sure to re-add when it does
-                if (m_DeviceInfo[slot] != m_PreviousDeviceInfo[slot])
+                if (!instance.addedToEvdev && currentInfo != default)
                 {
-                    Logging.Verbose($"Info changed for Steam device {device.get_devnode().ToString()}");
-
-                    if (m_AddedToEvdev[slot])
-                    {
-                        RemoveFromEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
-                    }
-
-                    AddToEvdev(m_DeviceMonitor.udev, m_Devices[slot], slot);
-                    m_PreviousDeviceInfo[slot] = m_DeviceInfo[slot];
+                    ConnectToEvdev(m_DeviceMonitor.udev, instance.device, instance.slot);
+                    instance.activeInfo = m_DeviceInfo[instance.slot];
+                    instance.addedToEvdev = true;
                 }
             }
         }
@@ -222,49 +209,50 @@ namespace HIDrogen.Backend.Linux
                 return;
             }
 
-            RemoveFromEvdev(udev, m_Devices[slot], slot);
-            m_Devices[slot]?.Dispose();
-            m_Devices[slot] = null;
+            string syspath = device.get_syspath().ToString();
+            if (syspath != null && m_DevicesBySyspath.TryGetValue(syspath, out var instance))
+            {
+                m_DevicesBySyspath.Remove(syspath);
+
+                DisconnectFromEvdev(udev, instance.device, slot);
+                instance.device.Dispose();
+            }
         }
 
         private void QueueDeviceAdd(udev_context udev, udev_device device)
         {
+            string syspath = device.get_syspath().ToString();
+            if (syspath == null)
+            {
+                Logging.Warning($"No syspath for Steam virtual controller {device.get_devnode().ToString()}");
+                return;
+            }
+
+            if (m_DevicesBySyspath.ContainsKey(syspath))
+            {
+                Logging.Warning($"Duplicate Steam device encountered: devnode {device.get_devnode().ToString()}, syspath {syspath}");
+                return;
+            }
+
             if (!GetSlotNumber(device, out int slot))
             {
                 Logging.Warning($"Could not parse slot number for Steam virtual controller {device.get_devnode().ToString()}");
                 return;
             }
 
-            EnsureLength(ref m_Devices, slot + 1);
-            EnsureLength(ref m_AddedToEvdev, slot + 1);
             EnsureLength(ref m_DeviceInfo, slot + 1);
-            EnsureLength(ref m_PreviousDeviceInfo, slot + 1);
 
-            if (m_Devices[slot] != null)
+            Logging.Verbose($"Adding Steam evdev device {device.get_devnode().ToString()}");
+            m_DevicesBySyspath.Add(syspath, new DeviceInstance()
             {
-                Logging.Warning("Duplicate Steam device encountered");
-                return;
-            }
-
-            Logging.Verbose($"Queuing add for Steam evdev device {device.get_devnode().ToString()}");
-
-            // Make an owned copy of the device, as the one given to us will not persist past probing
-            m_Devices[slot] = device.add_ref();
-
-            // Ensure polling flags are reset
-            m_AddedToEvdev[slot] = false;
-            m_PreviousDeviceInfo[slot] = default;
-
-            // Adding is deferred to after info has been retrieved
-            // AddToEvdev(udev, m_Devices[slot]);
+                // Make an owned copy of the device, as the one given to us will not persist past probing
+                device = device.add_ref(),
+                slot = slot,
+            });
         }
 
-        private void AddToEvdev(udev_context udev, udev_device device, int slot)
+        private void ConnectToEvdev(udev_context udev, udev_device device, int slot)
         {
-            // Device should be considered added even if an error occurs
-            EnsureLength(ref m_AddedToEvdev, slot + 1);
-            m_AddedToEvdev[slot] = true;
-
             if (GetVirtualDeviceInfo(device, out var steamInfo))
             {
                 var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
@@ -282,28 +270,25 @@ namespace HIDrogen.Backend.Linux
                 }
 
                 Logging.Verbose(
-                    $"Adding Steam evdev device {device.get_devnode().ToString()} " +
+                    $"Connecting Steam evdev device {device.get_devnode().ToString()} " +
                     $"(real device: {steamInfo.vendorId:X4}:{steamInfo.productId:X4}, {steamInfo.name})"
                 );
             }
 
-            BackendManager.TryGetBackend<EvdevBackend>().TryProbeAdd(udev, device);
+            BackendManager.TryGetBackend<EvdevBackend>()?.TryProbeAdd(udev, device);
         }
 
-        private void RemoveFromEvdev(udev_context udev, udev_device device, int slot)
+        private void DisconnectFromEvdev(udev_context udev, udev_device device, int slot)
         {
-            EnsureLength(ref m_AddedToEvdev, slot + 1);
-            m_AddedToEvdev[slot] = false;
-
             if (GetVirtualDeviceInfo(device, out var steamInfo))
             {
                 Logging.Verbose(
-                    $"Removing Steam evdev device {device.get_devnode().ToString()} " +
+                    $"Disconnecting Steam evdev device {device.get_devnode().ToString()} " +
                     $"(real device: {steamInfo.vendorId:X4}:{steamInfo.productId:X4}, {steamInfo.name})"
                 );
             }
 
-            BackendManager.TryGetBackend<EvdevBackend>().TryProbeRemove(udev, device);
+            BackendManager.TryGetBackend<EvdevBackend>()?.TryProbeRemove(udev, device);
         }
 
         public static bool IsVirtualController(ushort vendorId, ushort productId)
