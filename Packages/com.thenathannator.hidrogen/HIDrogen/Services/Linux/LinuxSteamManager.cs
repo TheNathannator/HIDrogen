@@ -197,7 +197,7 @@ namespace HIDrogen.Backend.Linux
 
             // From this point on, the device should always be claimed;
             // these virtual controllers should *never* be managed by any other backend
-            QueueDeviceAdd(udev, device);
+            ProcessDeviceAdd(udev, device);
             return true;
         }
 
@@ -219,7 +219,7 @@ namespace HIDrogen.Backend.Linux
             }
         }
 
-        private void QueueDeviceAdd(udev_context udev, udev_device device)
+        private void ProcessDeviceAdd(udev_context udev, udev_device device)
         {
             string syspath = device.get_syspath().ToString();
             if (syspath == null)
@@ -275,7 +275,10 @@ namespace HIDrogen.Backend.Linux
                 );
             }
 
-            BackendManager.TryGetBackend<EvdevBackend>()?.TryProbeAdd(udev, device);
+            if (!BackendManager.TryGetBackend<EvdevBackend>().TryProbeAdd(udev, device))
+            {
+                Logging.Verbose($"Failed to add Steam evdev device {device.get_devnode().ToString()}");
+            }
         }
 
         private void DisconnectFromEvdev(udev_context udev, udev_device device, int slot)
@@ -288,7 +291,7 @@ namespace HIDrogen.Backend.Linux
                 );
             }
 
-            BackendManager.TryGetBackend<EvdevBackend>()?.TryProbeRemove(udev, device);
+            BackendManager.TryGetBackend<EvdevBackend>().TryProbeRemove(udev, device);
         }
 
         public static bool IsVirtualController(ushort vendorId, ushort productId)

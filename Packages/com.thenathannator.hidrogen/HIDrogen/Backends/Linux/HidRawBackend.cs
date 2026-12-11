@@ -226,6 +226,7 @@ namespace HIDrogen.Backend.Linux
                 if (!m_DevicesBySyspath.ContainsKey(syspath))
                 {
                     // Device addition failed
+                    Logging.Verbose($"Failed to add hidraw device {hidrawPath}");
                     return false;
                 }
 

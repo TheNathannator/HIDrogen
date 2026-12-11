@@ -169,6 +169,7 @@ namespace HIDrogen.Backend.Linux
             Logging.Verbose($"Adding evdev device {evdevPath}");
             if (!AddDeviceNow(description, context))
             {
+                Logging.Verbose($"Failed to add evdev device {evdevPath}");
                 return false;
             }
 
