@@ -67,3 +67,5 @@ To update, pull the latest commits. Unity will detect the changes automatically.
 ## License
 
 This project is licensed under the MIT license. See [LICENSE.md](LICENSE.md) for details.
+
+This project contains or dynamically links with some third-party components which may be licensed under different terms. Refer to the inner [package README](Packages/com.thenathannator.hidrogen/README.md) for details.

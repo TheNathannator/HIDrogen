@@ -111,4 +111,14 @@ This backend depends on `libusb-1.0`.
 
 ## License
 
-This project is licensed under the MIT license. See [LICENSE.md](LICENSE.md) for details.
+This package is licensed under the MIT license. See [LICENSE.md](LICENSE.md) for details.
+
+### Third-Party Components
+
+This package contains or dynamically links with some third-party components which may be licensed under different terms:
+
+| Component | Usage | License |
+| :-------- | :---- | :------ |
+| [libudev](https://github.com/systemd/systemd/tree/main/src/libudev) | Dynamic library (system-provided) | [LGPL-2.1-or-later](https://github.com/systemd/systemd/blob/main/LICENSES/README.md)
+| [libusb](https://github.com/libusb/libusb) | Dynamic library (package-provided for Windows/Mac, system-provided for Linux) | [LGPL-2.0-or-later](https://github.com/libusb/libusb/blob/master/COPYING)
+| [SharpGameInput](https://github.com/TheNathannator/SharpGameInput) | Pre-compiled assembly (package-provided) | [MIT](https://github.com/TheNathannator/SharpGameInput/blob/main/LICENSE.md)
