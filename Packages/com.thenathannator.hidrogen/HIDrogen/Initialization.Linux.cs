@@ -1,4 +1,5 @@
 #if UNITY_STANDALONE_LINUX
+using HIDrogen.Backend;
 using HIDrogen.Backend.Linux;
 using HIDrogen.Services.Linux;
 using HIDrogen.Services.USB;

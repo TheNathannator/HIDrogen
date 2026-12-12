@@ -3,8 +3,6 @@
     #define SAFE_TO_INITIALIZE
 #endif
 
-using System;
-
 namespace HIDrogen
 {
     /// <summary>
@@ -43,7 +41,7 @@ namespace HIDrogen
                 // in the editor, or evdev layouts not working at all)
                 UnityEngine.InputSystem.InputSystem.onAfterUpdate += DelayedStart;
             }
-            catch (Exception ex)
+            catch (System.Exception ex)
             {
                 Logging.Exception("Failed to initialize backends", ex);
             }
@@ -58,9 +56,9 @@ namespace HIDrogen
             try
             {
                 Logging.Verbose("Starting backends");
-                BackendManager.Start();
+                Backend.BackendManager.Start();
             }
-            catch (Exception ex)
+            catch (System.Exception ex)
             {
                 Logging.Exception("Failed to start backends", ex);
             }
@@ -81,12 +79,12 @@ namespace HIDrogen
             {
                 Logging.Verbose("Uninitializing backends");
 
-                BackendManager.Stop();
-                BackendManager.Uninitialize();
+                Backend.BackendManager.Stop();
+                Backend.BackendManager.Uninitialize();
 
                 PlatformUninitialize();
             }
-            catch (Exception ex)
+            catch (System.Exception ex)
             {
                 Logging.Exception("Failed to uninitialize backends", ex);
             }

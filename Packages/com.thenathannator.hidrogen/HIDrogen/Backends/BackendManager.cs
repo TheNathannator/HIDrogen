@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
-namespace HIDrogen
+namespace HIDrogen.Backend
 {
     internal static class BackendManager
     {
