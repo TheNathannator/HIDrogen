@@ -1,8 +1,8 @@
 # HIDrogen
 
-An add-on for the [Unity InputSystem](https://github.com/Unity-Technologies/InputSystem) package that provides additional input backends, including proper HID support on Linux, and raw Xbox One controller support via GameInput on Windows.
+> <small>[HID-roh-gen]</small>
 
-<small>(pronounced "hih-droh-gin"; "hydrogen" but with a soft "i" instead of a "y")</small>
+An add-on for the [Unity InputSystem](https://github.com/Unity-Technologies/InputSystem) package that provides additional input backends, including proper HID support on Linux, and raw Xbox One controller support via GameInput on Windows.
 
 ## Table of Contents
 
