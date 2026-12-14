@@ -3,14 +3,12 @@ using System;
 using System.Collections.Concurrent;
 using SharpGameInput.v0;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Layouts;
-using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.Utilities;
 
 namespace HIDrogen.Backend.Windows
 {
-    internal partial class GameInputBackend : CustomInputBackend<GameInputBackendDevice, IGameInputDevice>
+    internal partial class GameInputBackend : ICustomInputBackend
     {
         public const string InterfaceName = "GameInput";
         public static readonly FourCC InputFormat = new FourCC('G', 'I', 'P');
@@ -18,27 +16,27 @@ namespace HIDrogen.Backend.Windows
 
         private IGameInput m_GameInput;
 
-        private readonly ConcurrentDictionary<IGameInputDevice, GameInputBackendDevice> m_DevicesByInstance
-            = new ConcurrentDictionary<IGameInputDevice, GameInputBackendDevice>();
+        private readonly ConcurrentDictionary<IGameInputDevice, int> m_DeviceIdsByInstance
+            = new ConcurrentDictionary<IGameInputDevice, int>();
 
         private GameInputCallbackToken m_DeviceCallbackToken;
 
         public GameInputBackend()
         {
             if (!GameInput.Create(out m_GameInput, out int result))
+            {
                 throw new Exception($"Failed to create GameInput instance: 0x{result:X8}");
+            }
         }
 
-        protected override void OnDispose()
+        public void Dispose()
         {
             m_GameInput?.Dispose();
             m_GameInput = null;
         }
 
-        protected override void OnStart()
+        public void Start()
         {
-            base.OnStart();
-
             if (!m_GameInput.RegisterDeviceCallback(
                 null,
                 GameInputKind.RawDeviceReport,
@@ -54,18 +52,16 @@ namespace HIDrogen.Backend.Windows
             }
         }
 
-        protected override void OnStop()
+        public void Stop()
         {
-            base.OnStop();
-
-            m_DeviceCallbackToken?.Unregister(1_000_000);
+            m_DeviceCallbackToken?.Dispose();
             m_DeviceCallbackToken = null;
 
-            foreach (var p in m_DevicesByInstance)
-            {
-                p.Value?.Dispose();
-            }
-            m_DevicesByInstance.Clear();
+            m_DeviceIdsByInstance.Clear();
+        }
+
+        public void Update()
+        {
         }
 
         private void OnGameInputDeviceStatusChange(
@@ -79,31 +75,36 @@ namespace HIDrogen.Backend.Windows
         {
             // Ignore if connection status hasn't changed
             if ((currentStatus & GameInputDeviceStatus.Connected) == (previousStatus & GameInputDeviceStatus.Connected))
+            {
                 return;
+            }
 
             ref readonly var info = ref device.GetDeviceInfo();
 
             // We only cover Xbox One devices
             if (info.deviceFamily != GameInputDeviceFamily.XboxOne && info.deviceFamily != GameInputDeviceFamily.Virtual)
+            {
                 return;
+            }
 
             // We only support devices with raw reports
             if ((info.supportedInput & GameInputKind.RawDeviceReport) == 0)
+            {
                 return;
+            }
 
-            var permaDevice = device.ToComPtr();
             if ((currentStatus & GameInputDeviceStatus.Connected) != 0)
             {
+                var permaDevice = device.ToComPtr().Duplicate();
+                var backendDevice = new GameInputBackendDevice(m_GameInput.Duplicate(), permaDevice);
                 var description = MakeDescription(permaDevice, info);
-                // Device instance is duplicated here, as it is not retained by GameInput after the callback ends
-                QueueDeviceAdd(description, permaDevice.Duplicate());
-            }
-            else
-            {
-                if (!m_DevicesByInstance.TryGetValue(permaDevice, out var backendDevice))
-                    return;
 
-                QueueDeviceRemove(backendDevice.device);
+                int backendDeviceId = BackendDeviceManager.QueueDeviceAdd(backendDevice, description);
+                m_DeviceIdsByInstance.TryAdd(permaDevice, backendDeviceId);
+            }
+            else if (m_DeviceIdsByInstance.TryRemove(device.ToComPtr(), out int backendDeviceId))
+            {
+                BackendDeviceManager.QueueDeviceRemove(backendDeviceId);
             }
         }
 
@@ -124,47 +125,11 @@ namespace HIDrogen.Backend.Windows
             };
 
             if (info.displayName != null)
+            {
                 description.product = info.displayName->ToString();
+            }
 
             return description;
-        }
-
-        protected override GameInputBackendDevice OnDeviceAdded(InputDevice device, IGameInputDevice context)
-        {
-            var backendDevice = new GameInputBackendDevice(this, m_GameInput, context, device);
-            // We don't use `context` as the key, as it is disposed after this callback
-            m_DevicesByInstance.TryAdd(backendDevice.gipDevice, backendDevice);
-            return backendDevice;
-        }
-
-        protected override void OnDeviceRemoved(GameInputBackendDevice device)
-        {
-            m_DevicesByInstance.TryRemove(device.gipDevice, out _);
-            device.Dispose();
-        }
-
-        protected override unsafe long? OnDeviceCommand(GameInputBackendDevice device, InputDeviceCommand* command)
-        {
-            // TODO
-            // System commands
-            // if (command->type == EnableDeviceCommand.Type)
-            //     return Enable(command);
-            // if (command->type == DisableDeviceCommand.Type)
-            //     return Disable(command);
-            // if (command->type == QueryEnabledStateCommand.Type)
-            //     return IsEnabled(command);
-            // if (command->type == RequestSyncCommand.Type)
-            //     return SyncState(command);
-            // if (command->type == RequestResetCommand.Type)
-            //     return ResetState(command);
-            // if (command->type == QueryCanRunInBackground.Type)
-            //     return CanRunInBackground(command);
-
-            // Reports
-            if (command->type == OutputFormat)
-                return device.SendMessage(command->payloadPtr, command->payloadSizeInBytes);
-
-            return null;
         }
     }
 }

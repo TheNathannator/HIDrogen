@@ -5,8 +5,6 @@ using HIDrogen.Imports.Windows;
 using SharpGameInput.v0;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
-using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
 namespace HIDrogen.Backend.Windows
@@ -18,14 +16,14 @@ namespace HIDrogen.Backend.Windows
         public int productId;
     }
 
-    internal class GameInputBackendDevice
+    internal class GameInputBackendDevice : IBackendDevice
     {
-        private readonly GameInputBackend m_Backend;
         private IGameInput m_GameInput;
         private IGameInputDevice m_GipDevice;
 
-        public IGameInputDevice gipDevice => m_GipDevice;
-        public InputDevice device { get; }
+        private int m_BackendDeviceId;
+
+        private GameInputCallbackToken m_ReadingCallbackToken;
 
         private Thread m_ReadThread;
         private EventWaitHandle m_ThreadStop = new EventWaitHandle(false, EventResetMode.ManualReset);
@@ -33,28 +31,17 @@ namespace HIDrogen.Backend.Windows
         private NativeArray<byte> m_LastReport = new NativeArray<byte>(1, Allocator.Persistent);
         private int m_LastReportLength = 0;
 
-        public GameInputBackendDevice(GameInputBackend backend, IGameInput gameInput, IGameInputDevice gipDevice, InputDevice device)
+        public GameInputBackendDevice(IGameInput gameInput, IGameInputDevice gipDevice)
         {
-            m_Backend = backend;
-            m_GameInput = gameInput.Duplicate();
-            m_GipDevice = gipDevice.Duplicate();
-            this.device = device;
-
-            m_ReadThread = new Thread(ReadThread) { IsBackground = true };
-            m_ReadThread.Start();
+            m_GameInput = gameInput;
+            m_GipDevice = gipDevice;
         }
 
         // No finalizer, all resources are managed
 
         public void Dispose()
         {
-            m_ThreadStop?.Set();
-
-            if (m_ReadThread != null && m_ReadThread.IsAlive)
-            {
-                m_ReadThread?.Join();
-                m_ReadThread = null;
-            }
+            StopThread();
 
             m_ThreadStop?.Dispose();
             m_ThreadStop = null;
@@ -68,42 +55,79 @@ namespace HIDrogen.Backend.Windows
             m_GipDevice = null;
         }
 
-        private unsafe void ReadThread()
+        public void OnAdded(int backendDeviceId)
         {
-            if (m_GameInput.RegisterReadingCallback(
-                m_GipDevice, GameInputKind.RawDeviceReport, 0, null,
-                (token, context, reading, hasOverrunOccurred) =>
-                {
-                    // Unfolded `using (reading)` statement due to C# 7.3 limitations
-                    try
-                    {
-                        if (!HandleReading(reading))
-                            token.Stop();
-                    }
-                    finally
-                    {
-                        reading.Dispose();
-                    }
-                },
-                out var readingToken, out int result
+            m_BackendDeviceId = backendDeviceId;
+
+            if (!m_GameInput.RegisterReadingCallback(
+                m_GipDevice,
+                GameInputKind.RawDeviceReport,
+                0,
+                null,
+                ReadCallback,
+                out m_ReadingCallbackToken,
+                out int result
             ))
-            {
-                m_ThreadStop.WaitOne(Timeout.Infinite);
-                readingToken.Unregister(1000000);
-            }
-            else
             {
                 // RegisterReadingCallback is not implemented at the time of writing,
                 // so we fall back to polling on failure
                 if (result != (int)HResult.E_NOTIMPL)
+                {
                     Logging.Verbose($"Couldn't register GameInput reading callback, falling back to manual polling. Error result: 0x{result:X4}");
-                ReadThreaded();
-            }
+                }
 
-            m_Backend.QueueDeviceRemove(device);
+                StartThread();
+            }
         }
 
-        private unsafe void ReadThreaded()
+        public void OnRemoved()
+        {
+            m_ReadingCallbackToken?.Dispose();
+            m_ReadingCallbackToken = null;
+
+            StopThread();
+
+            m_BackendDeviceId = 0;
+        }
+
+        private void StartThread()
+        {
+            m_ThreadStop?.Reset();
+
+            m_ReadThread = new Thread(ReadThread) { IsBackground = true };
+            m_ReadThread.Start();
+        }
+
+        private void StopThread()
+        {
+            m_ThreadStop?.Set();
+
+            if (m_ReadThread != null && m_ReadThread.IsAlive)
+            {
+                m_ReadThread?.Join();
+                m_ReadThread = null;
+            }
+        }
+
+        private void ReadCallback(
+            LightGameInputCallbackToken token,
+            object context,
+            LightIGameInputReading reading,
+            bool hasOverrunOccurred
+        )
+        {
+            // Unfolded `using (reading)` statement due to C# 7.3 limitations
+            try
+            {
+                HandleReading(reading);
+            }
+            finally
+            {
+                reading.Dispose();
+            }
+        }
+
+        private void ReadThread()
         {
             // We unfortunately can't rely on timestamp to determine state change,
             // as guitar axis changes do not change the timestamp
@@ -114,10 +138,14 @@ namespace HIDrogen.Backend.Windows
                 if (hResult < 0)
                 {
                     if (hResult == (int)GameInputResult.ReadingNotFound)
+                    {
                         continue;
+                    }
 
                     if (hResult != (int)GameInputResult.DeviceDisconnected)
+                    {
                         Logging.Error($"Failed to get current reading: 0x{hResult:X8}");
+                    }
                     break;
                 }
 
@@ -130,8 +158,7 @@ namespace HIDrogen.Backend.Windows
                     //     continue;
                     // lastTimestamp = timestamp;
 
-                    if (!HandleReading(reading))
-                        break;
+                    HandleReading(reading);
                 }
                 finally
                 {
@@ -140,12 +167,11 @@ namespace HIDrogen.Backend.Windows
             }
         }
 
-        private unsafe bool HandleReading(LightIGameInputReading reading)
+        private unsafe void HandleReading(LightIGameInputReading reading)
         {
             if (!reading.GetRawReport(out var rawReport))
             {
-                Logging.Error("Couldn't get GameInput raw report!");
-                return false;
+                return;
             }
 
             // Unfolded `using (rawReport)` statement due to C# 7.3 limitations
@@ -163,9 +189,8 @@ namespace HIDrogen.Backend.Windows
                 // expected size which makes state translation reject the state.
                 if (rawReport.GetRawDataSize() == UIntPtr.Zero)
                 {
-                    var reset = DeviceResetEvent.Create(device.deviceId);
-                    m_Backend.QueueEvent(ref reset);
-                    return true;
+                    BackendDeviceManager.QueueResetEvent(m_BackendDeviceId);
+                    return;
                 }
 
                 byte* buffer = stackalloc byte[maxReportSize];
@@ -186,7 +211,7 @@ namespace HIDrogen.Backend.Windows
                 if (readSize == m_LastReportLength &&
                     UnsafeUtility.MemCmp(buffer, m_LastReport.GetUnsafeReadOnlyPtr(), readSize) == 0)
                 {
-                    return true;
+                    return;
                 }
 
                 if (m_LastReport.Length < readSize)
@@ -198,20 +223,20 @@ namespace HIDrogen.Backend.Windows
                 UnsafeUtility.MemCpy(m_LastReport.GetUnsafePtr(), buffer, readSize);
                 m_LastReportLength = readSize;
 
-                m_Backend.QueueStateEvent(device, GameInputBackend.InputFormat, buffer, readSize);
+                BackendDeviceManager.QueueStateEvent(m_BackendDeviceId, GameInputBackend.InputFormat, buffer, readSize);
             }
             finally
             {
                 rawReport.Dispose();
             }
-
-            return true;
         }
 
-        public unsafe long SendMessage(void* _buffer, int bufferLength)
+        public unsafe long SendReport(void* _buffer, int bufferLength)
         {
             if (_buffer == null || bufferLength < 1)
+            {
                 return InputDeviceCommand.GenericFailure;
+            }
 
             byte* buffer = (byte*)_buffer;
             byte reportId = *buffer++;
@@ -221,7 +246,9 @@ namespace HIDrogen.Backend.Windows
             if (hResult < 0)
             {
                 if (hResult == (int)GameInputResult.DeviceDisconnected)
+                {
                     return InputDeviceCommand.GenericFailure;
+                }
 
                 Logging.Error($"Failed to create raw report: 0x{hResult:X8}");
                 return InputDeviceCommand.GenericFailure;
@@ -242,10 +269,14 @@ namespace HIDrogen.Backend.Windows
                     // This call is not implemented as of the time of writing,
                     // ignore and treat as success
                     if (hResult == (int)HResult.E_NOTIMPL)
+                    {
                         return InputDeviceCommand.GenericSuccess;
+                    }
 
                     if (hResult == (int)GameInputResult.DeviceDisconnected)
+                    {
                         return InputDeviceCommand.GenericFailure;
+                    }
 
                     Logging.Error($"Failed to send raw report: 0x{hResult:X8}");
                     return InputDeviceCommand.GenericFailure;
@@ -257,6 +288,30 @@ namespace HIDrogen.Backend.Windows
             {
                 report.Dispose();
             }
+        }
+
+        public unsafe long ExecuteCommand(InputDeviceCommand* command)
+        {
+            // TODO
+            // System commands
+            // if (command->type == EnableDeviceCommand.Type)
+            //     return Enable(command);
+            // if (command->type == DisableDeviceCommand.Type)
+            //     return Disable(command);
+            // if (command->type == QueryEnabledStateCommand.Type)
+            //     return IsEnabled(command);
+            // if (command->type == RequestSyncCommand.Type)
+            //     return SyncState(command);
+            // if (command->type == RequestResetCommand.Type)
+            //     return ResetState(command);
+            // if (command->type == QueryCanRunInBackground.Type)
+            //     return CanRunInBackground(command);
+
+            // Reports
+            if (command->type == GameInputBackend.OutputFormat)
+                return SendReport(command->payloadPtr, command->payloadSizeInBytes);
+
+            return -1;
         }
     }
 }
