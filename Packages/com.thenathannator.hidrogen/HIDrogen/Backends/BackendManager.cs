@@ -1,10 +1,17 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.LowLevel;
 
 namespace HIDrogen.Backend
 {
+    internal interface ICustomInputBackend : IDisposable
+    {
+        void Start();
+        void Stop();
+
+        void Update();
+    }
+
     internal static class BackendManager
     {
         private static readonly List<ICustomInputBackend> s_Backends = new List<ICustomInputBackend>();
@@ -134,89 +141,37 @@ namespace HIDrogen.Backend
                     Logging.Exception($"Failed to late-start {service.GetType().Name}!", ex);
                 }
             }
-
-            InputSystem.onBeforeUpdate += Update;
-            InputSystem.onDeviceChange += OnDeviceChange;
-            unsafe { InputSystem.onDeviceCommand += OnDeviceCommand; }
         }
 
         public static void Stop()
         {
-            InputSystem.onBeforeUpdate -= Update;
-            InputSystem.onDeviceChange -= OnDeviceChange;
-            unsafe { InputSystem.onDeviceCommand -= OnDeviceCommand; }
-
             foreach (var backend in s_Backends)
             {
                 backend.Stop();
-            }
-
-            foreach (var service in s_Services)
-            {
-                service.Stop();
-            }
-        }
-
-        public static void Uninitialize()
-        {
-            Stop();
-
-            foreach (var backend in s_Backends)
-            {
                 backend.Dispose();
             }
             s_Backends.Clear();
 
             foreach (var service in s_Services)
             {
+                service.Stop();
                 service.Dispose();
             }
             s_Services.Clear();
         }
 
-        private static void Update()
+        public static void Update()
         {
-            foreach (var backend in s_Backends)
-            {
-                backend.Update();
-            }
-
+            // Update services first so that they may interact with backends in the correct order
             foreach (var service in s_Services)
             {
                 service.Update();
             }
-        }
-
-        private static void OnDeviceChange(InputDevice device, InputDeviceChange change)
-        {
-            foreach (var backend in s_Backends)
-            {
-                backend.OnDeviceChange(device, change);
-            }
-        }
-
-        private static unsafe long? OnDeviceCommand(InputDevice device, InputDeviceCommand* command)
-        {
-            if (device == null)
-            {
-                return null;
-            }
-
-            if (command == null)
-            {
-                return InputDeviceCommand.GenericFailure;
-            }
 
             foreach (var backend in s_Backends)
             {
-                var result = backend.OnDeviceCommand(device, command);
-                if (result != null)
-                {
-                    return result;
-                }
+                backend.Update();
             }
-
-            return null;
         }
     }
 }

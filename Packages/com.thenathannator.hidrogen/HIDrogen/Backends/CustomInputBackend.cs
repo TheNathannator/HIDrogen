@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
+using HIDrogen.Backend;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine.InputSystem;
@@ -11,16 +12,6 @@ using UnityEngine.InputSystem.Utilities;
 
 namespace HIDrogen
 {
-    internal interface ICustomInputBackend : IDisposable
-    {
-        void Start();
-        void Stop();
-
-        void Update();
-        void OnDeviceChange(InputDevice device, InputDeviceChange change);
-        unsafe long? OnDeviceCommand(InputDevice device, InputDeviceCommand* command);
-    }
-
     internal abstract class CustomInputBackend<TBackendDevice, TAddContext> : ICustomInputBackend
         where TBackendDevice : class
         where TAddContext : IDisposable

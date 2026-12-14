@@ -1,5 +1,6 @@
 #if UNITY_STANDALONE_LINUX
 using System;
+using HIDrogen.Backend;
 using HIDrogen.Backend.Linux;
 using HIDrogen.Imports.Linux;
 using HIDrogen.Imports.Posix;

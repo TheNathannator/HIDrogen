@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
+using HIDrogen.Backend;
 using HIDrogen.Backend.USB;
 using HIDrogen.Imports;
 using HIDrogen.LowLevel;

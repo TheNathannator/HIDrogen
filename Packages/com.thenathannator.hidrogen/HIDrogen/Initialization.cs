@@ -1,7 +1,11 @@
 // Ignore initialization if in editor and current build platform doesn't match editor runtime platform
 #if !UNITY_EDITOR || (UNITY_STANDALONE_WIN && UNITY_EDITOR_WIN) || (UNITY_STANDALONE_OSX && UNITY_EDITOR_OSX) || (UNITY_STANDALONE_LINUX && UNITY_EDITOR_LINUX)
-    #define SAFE_TO_INITIALIZE
+#define SAFE_TO_INITIALIZE
 #endif
+
+using HIDrogen.Backend;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace HIDrogen
 {
@@ -39,7 +43,7 @@ namespace HIDrogen
                 // Without this, devices get re-created when better-matching layouts get registered,
                 // which brings about trouble without special handling (e.g. "ghost" devices lingering
                 // in the editor, or evdev layouts not working at all)
-                UnityEngine.InputSystem.InputSystem.onAfterUpdate += DelayedStart;
+                InputSystem.onAfterUpdate += DelayedStart;
             }
             catch (System.Exception ex)
             {
@@ -51,12 +55,18 @@ namespace HIDrogen
         internal static void DelayedStart()
         {
 #if SAFE_TO_INITIALIZE
-            UnityEngine.InputSystem.InputSystem.onAfterUpdate -= DelayedStart;
+            InputSystem.onAfterUpdate -= DelayedStart;
 
             try
             {
                 Logging.Verbose("Starting backends");
-                Backend.BackendManager.Start();
+
+                BackendManager.Start();
+                BackendDeviceManager.Start();
+
+                InputSystem.onBeforeUpdate += OnUpdate;
+                InputSystem.onDeviceChange += OnDeviceChange;
+                unsafe { InputSystem.onDeviceCommand += OnDeviceCommand; }
             }
             catch (System.Exception ex)
             {
@@ -79,8 +89,12 @@ namespace HIDrogen
             {
                 Logging.Verbose("Uninitializing backends");
 
-                Backend.BackendManager.Stop();
-                Backend.BackendManager.Uninitialize();
+                InputSystem.onBeforeUpdate -= OnUpdate;
+                InputSystem.onDeviceChange -= OnDeviceChange;
+                unsafe { InputSystem.onDeviceCommand -= OnDeviceCommand; }
+
+                BackendDeviceManager.Stop();
+                BackendManager.Stop();
 
                 PlatformUninitialize();
             }
@@ -93,5 +107,21 @@ namespace HIDrogen
 
         static partial void PlatformInitialize();
         static partial void PlatformUninitialize();
+
+        private static void OnUpdate()
+        {
+            BackendManager.Update();
+            BackendDeviceManager.Update();
+        }
+
+        private static void OnDeviceChange(InputDevice inputDevice, InputDeviceChange change)
+        {
+            BackendDeviceManager.OnDeviceChange(inputDevice, change);
+        }
+
+        private static unsafe long? OnDeviceCommand(InputDevice inputDevice, InputDeviceCommand* command)
+        {
+            return BackendDeviceManager.OnDeviceCommand(inputDevice, command);
+        }
     }
 }
