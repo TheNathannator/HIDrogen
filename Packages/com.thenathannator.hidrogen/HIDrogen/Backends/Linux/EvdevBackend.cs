@@ -13,9 +13,7 @@ using HIDrogen.Services.Linux;
 using HIDrogen.Utilities;
 using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Layouts;
-using UnityEngine.InputSystem.LowLevel;
 
 // TODO:
 // - Try to correlate sibling evdev devices together;
@@ -25,68 +23,25 @@ namespace HIDrogen.Backend.Linux
 {
     using static Evdev;
 
-    internal partial class EvdevBackend : CustomInputBackend<EvdevBackendDevice, EvdevBackend.AddContext>,
-        IUdevProbe
+    internal partial class EvdevBackend : ICustomInputBackend, IUdevProbe
     {
-        internal struct AddContext : IDisposable
-        {
-            public string syspath;
-            public string evdevPath;
-            public EvdevCapabilities capabilities;
+        private readonly Dictionary<string, int> m_BackendIdsBySyspath = new Dictionary<string, int>();
 
-            public void Dispose()
-            {
-            }
-        }
-
-        private readonly Dictionary<string, EvdevBackendDevice> m_DevicesBySyspath
-            = new Dictionary<string, EvdevBackendDevice>();
-
-        protected override void OnDispose()
+        public void Dispose()
         {
         }
 
-        protected override void OnStop()
+        public void Start()
         {
-            base.OnStop();
-
-            foreach (var p in m_DevicesBySyspath)
-            {
-                p.Value?.Dispose();
-            }
-            m_DevicesBySyspath.Clear();
         }
 
-        protected override EvdevBackendDevice OnDeviceAdded(InputDevice device, AddContext context)
+        public void Stop()
         {
-            var backendDevice = new EvdevBackendDevice(this, context, device);
-            m_DevicesBySyspath.Add(context.syspath, backendDevice);
-            return backendDevice;
+            m_BackendIdsBySyspath.Clear();
         }
 
-        protected override void OnDeviceRemoved(EvdevBackendDevice device)
+        public void Update()
         {
-            m_DevicesBySyspath.Remove(device.syspath);
-            device.Dispose();
-        }
-
-        protected override unsafe long? OnDeviceCommand(EvdevBackendDevice device, InputDeviceCommand* command)
-        {
-            // System commands
-            // if (command->type == EnableDeviceCommand.Type)
-            //     return Enable(command);
-            // if (command->type == DisableDeviceCommand.Type)
-            //     return Disable(command);
-            // if (command->type == QueryEnabledStateCommand.Type)
-            //     return IsEnabled(command);
-            if (command->type == RequestSyncCommand.Type)
-                return device.SyncState(command);
-            // if (command->type == RequestResetCommand.Type)
-            //     return ResetState(command);
-            // if (command->type == QueryCanRunInBackground.Type)
-            //     return CanRunInBackground(command);
-
-            return null;
         }
 
         public bool ProbeDeviceAdd(udev_context udev, udev_device device)
@@ -103,7 +58,7 @@ namespace HIDrogen.Backend.Linux
                 return false;
             }
 
-            if (m_DevicesBySyspath.ContainsKey(syspath))
+            if (m_BackendIdsBySyspath.ContainsKey(syspath))
             {
                 // Return true so that this device is not considered by other backends
                 return true;
@@ -126,9 +81,8 @@ namespace HIDrogen.Backend.Linux
                 return false;
             }
 
-            LinuxDeviceInfo deviceInfo;
-            EvdevCapabilities capabilities;
-            using (var evdevFd = Fcntl.open(evdevPath, Fcntl.O_RDONLY | Fcntl.O_CLOEXEC))
+            var evdevFd = Fcntl.open(evdevPath, Fcntl.O_RDONLY | Fcntl.O_CLOEXEC);
+            try
             {
                 if (evdevFd == null || evdevFd.IsInvalid)
                 {
@@ -142,38 +96,40 @@ namespace HIDrogen.Backend.Linux
 
                 var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
 
-                if (!CollectDeviceInfo(udev, device, evdevFd, out deviceInfo) ||
+                if (!CollectDeviceInfo(udev, device, evdevFd, out var deviceInfo) ||
                     (filter != null && !filter.IsDeviceAllowed(device, deviceInfo)) ||
-                    !CreateEvdevCapabilities(udev, device, evdevFd, deviceInfo, out capabilities))
+                    !CreateEvdevCapabilities(udev, device, evdevFd, deviceInfo, out var capabilities))
                 {
                     return false;
                 }
+
+                Logging.Verbose($"Adding evdev device {evdevPath}");
+
+                var description = new InputDeviceDescription()
+                {
+                    interfaceName = EvdevDefinitions.InterfaceName,
+                    manufacturer = deviceInfo.manufacturer,
+                    product = deviceInfo.product,
+                    serial = deviceInfo.serial,
+                    version = deviceInfo.revision.ToString(CultureInfo.InvariantCulture),
+                    capabilities = JsonUtility.ToJson(capabilities),
+                };
+                var backendDevice = new EvdevBackendDevice(evdevFd, capabilities);
+
+                if (!BackendDeviceManager.TryAddDeviceNow(backendDevice, description, out int backendDeviceId))
+                {
+                    Logging.Verbose($"Failed to add evdev device {evdevPath}");
+                    return false;
+                }
+
+                m_BackendIdsBySyspath.Add(syspath, backendDeviceId);
+                return true;
             }
-
-            var description = new InputDeviceDescription()
+            catch
             {
-                interfaceName = EvdevDefinitions.InterfaceName,
-                manufacturer = deviceInfo.manufacturer,
-                product = deviceInfo.product,
-                serial = deviceInfo.serial,
-                version = deviceInfo.revision.ToString(CultureInfo.InvariantCulture),
-                capabilities = JsonUtility.ToJson(capabilities),
-            };
-            var context = new AddContext()
-            {
-                syspath = syspath,
-                evdevPath = evdevPath,
-                capabilities = capabilities,
-            };
-
-            Logging.Verbose($"Adding evdev device {evdevPath}");
-            if (!AddDeviceNow(description, context))
-            {
-                Logging.Verbose($"Failed to add evdev device {evdevPath}");
-                return false;
+                evdevFd.Dispose();
+                throw;
             }
-
-            return true;
         }
 
         public void ProbeDeviceRemove(udev_context udev, udev_device device)
@@ -184,19 +140,12 @@ namespace HIDrogen.Backend.Linux
             }
 
             string syspath = device.get_syspath().ToString();
-            string evdevPath = device.get_devnode().ToString();
-            if (syspath != null &&
-                evdevPath != null &&
-                m_DevicesBySyspath.TryGetValue(syspath, out var backendDevice))
+            if (syspath != null && m_BackendIdsBySyspath.TryGetValue(syspath, out int backendDeviceId))
             {
-                Logging.Verbose($"Removing evdev device {evdevPath}");
+                Logging.Verbose($"Removing evdev device {device.get_devnode().ToString()}");
 
-                if (backendDevice != null)
-                {
-                    RemoveDeviceNow(backendDevice.device);
-                }
-
-                m_DevicesBySyspath.Remove(syspath);
+                BackendDeviceManager.RemoveDeviceNow(backendDeviceId);
+                m_BackendIdsBySyspath.Remove(syspath);
             }
         }
 

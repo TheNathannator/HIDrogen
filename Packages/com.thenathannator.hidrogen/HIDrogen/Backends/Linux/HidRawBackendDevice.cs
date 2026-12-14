@@ -1,12 +1,10 @@
 #if UNITY_STANDALONE_LINUX
-using System;
 using System.Text;
 using System.Threading;
 using HIDrogen.Imports.Linux;
 using HIDrogen.Imports.Posix;
 using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.HID;
 using UnityEngine.InputSystem.LowLevel;
 
@@ -14,51 +12,57 @@ namespace HIDrogen.Backend.Linux
 {
     using static HidRaw;
 
-    internal class HidRawDevice : IDisposable
+    internal class HidRawBackendDevice : IBackendDevice
     {
-        private const int kMaxReadErrors = 3;
         private const int kMaxReadRetries = 3;
 
-        private HidRawBackend m_Backend;
-        private InputDevice m_Device;
         private HID.HIDDeviceDescriptor m_Descriptor;
 
-        private readonly string m_Syspath;
-        private readonly string m_HidrawPath;
         private fd m_Fd;
+
+        private int m_BackendDeviceId;
 
         private Thread m_ReadThread;
         private EventWaitHandle m_ThreadStop = new EventWaitHandle(false, EventResetMode.ManualReset);
 
-        public string syspath => m_Syspath;
-        public string hidrawPath => m_HidrawPath;
-
-        public InputDevice device => m_Device;
-
-        public HidRawDevice(
-            HidRawBackend backend,
-            HidRawBackend.AddContext addContext,
-            InputDevice device
-        )
+        public HidRawBackendDevice(fd fd, HID.HIDDeviceDescriptor descriptor)
         {
-            m_Backend = backend;
-            m_Device = device;
+            m_Fd = fd;
+            m_Descriptor = descriptor;
+        }
 
-            m_Descriptor = addContext.descriptor;
-            m_Syspath = addContext.syspath;
-            m_HidrawPath = addContext.hidrawPath;
+        public void Dispose()
+        {
+            StopThread();
 
-            m_Fd = Fcntl.open(hidrawPath, Fcntl.O_RDWR | Fcntl.O_CLOEXEC);
-            if (m_Fd == null || m_Fd.IsInvalid)
-            {
-                throw new Exception(Logging.MakeLastErrorMessage("Failed to open hidraw device"));
-            }
+            m_ThreadStop?.Dispose();
+            m_ThreadStop = null;
+
+            m_Fd?.Dispose();
+            m_Fd = null;
+        }
+
+        public void OnAdded(int backendDeviceId)
+        {
+            m_BackendDeviceId = backendDeviceId;
+            StartThread();
+        }
+
+        public void OnRemoved()
+        {
+            StopThread();
+            m_BackendDeviceId = 0;
+        }
+
+        private void StartThread()
+        {
+            m_ThreadStop?.Reset();
 
             m_ReadThread = new Thread(ReadThread) { IsBackground = true };
             m_ReadThread.Start();
         }
 
-        public void Dispose()
+        private void StopThread()
         {
             m_ThreadStop?.Set();
 
@@ -67,15 +71,6 @@ namespace HIDrogen.Backend.Linux
                 m_ReadThread?.Join();
                 m_ReadThread = null;
             }
-
-            m_ThreadStop?.Dispose();
-            m_ThreadStop = null;
-
-            m_Fd?.Dispose();
-            m_Fd = null;
-
-            m_Backend = null;
-            m_Device = null;
         }
 
         private unsafe void ReadThread()
@@ -85,20 +80,19 @@ namespace HIDrogen.Backend.Linux
             // Stack-allocated data is not initialized
             UnsafeUtility.MemClear(readBuffer, readBufferSize);
 
-            int errorCount = 0;
-            while (!m_ThreadStop.WaitOne(1) && errorCount < kMaxReadErrors)
+            while (!m_ThreadStop.WaitOne(1))
             {
                 int bytesRead = 0;
                 lock (m_Fd)
                 {
                     // Wait for new reports to come in
-                    if (!IsReadAvailable(ref errorCount))
+                    if (!IsReadAvailable())
                     {
                         continue;
                     }
 
                     // Read new report
-                    bytesRead = ReadReport(readBuffer, readBufferSize, ref errorCount);
+                    bytesRead = ReadReport(readBuffer, readBufferSize);
                     if (bytesRead < 0)
                     {
                         continue;
@@ -107,29 +101,24 @@ namespace HIDrogen.Backend.Linux
 
                 if (bytesRead > 0)
                 {
-                    m_Backend.QueueStateEvent(m_Device, HidRawBackend.InputFormat, readBuffer, bytesRead);
+                    BackendDeviceManager.QueueStateEvent(m_BackendDeviceId, HidRawBackend.InputFormat, readBuffer, bytesRead);
                 }
-
-                errorCount = 0;
             }
-
-            m_Backend.QueueDeviceRemove(m_Device);
         }
 
-        private bool IsReadAvailable(ref int errorCount)
+        private bool IsReadAvailable()
         {
             var poll = new pollfd(m_Fd, Fcntl.POLLIN);
             int result = Fcntl.poll(ref poll, 0);
             if (result < 0 && Posix.errno != Errno.EINTR)
             {
                 Logging.LastError($"Error while polling for device monitor events");
-                errorCount++;
             }
 
             return result > 0;
         }
 
-        private unsafe int ReadReport(byte* readBuffer, int readBufferSize, ref int errorCount)
+        private unsafe int ReadReport(byte* readBuffer, int readBufferSize)
         {
             for (int retryCount = 0; retryCount < kMaxReadRetries; retryCount++)
             {
@@ -144,7 +133,6 @@ namespace HIDrogen.Backend.Linux
                 if (errno.IsDeviceDisconnect())
                 {
                     // Device has been disconnected
-                    errorCount = kMaxReadErrors;
                     return -1;
                 }
 
@@ -158,7 +146,6 @@ namespace HIDrogen.Backend.Linux
             }
 
             Logging.LastError($"Failed to read hidraw report");
-            errorCount++;
             return -1;
         }
 
@@ -272,6 +259,43 @@ namespace HIDrogen.Backend.Linux
 
             // Expected return is the size of the string buffer
             return bytes.Length;
+        }
+
+        public unsafe long ExecuteCommand(InputDeviceCommand* command)
+        {
+            // TODO
+            // System commands
+            // if (command->type == EnableDeviceCommand.Type)
+            //     return Enable(command);
+            // if (command->type == DisableDeviceCommand.Type)
+            //     return Disable(command);
+            // if (command->type == QueryEnabledStateCommand.Type)
+            //     return IsEnabled(command);
+            // if (command->type == RequestSyncCommand.Type)
+            //     return SyncState(command);
+            // if (command->type == RequestResetCommand.Type)
+            //     return ResetState(command);
+            // if (command->type == QueryCanRunInBackground.Type)
+            //     return CanRunInBackground(command);
+
+            // Reports
+            if (command->type == HidRawBackend.OutputFormat)
+                return SendOutput(command->payloadPtr, command->payloadSizeInBytes);
+            // These don't have any (documented, at least) format codes
+            // if (command->type == HidDefinitions.GetFeatureFormat)
+            //     return GetFeature(command->payloadPtr, command->payloadSizeInBytes);
+            // if (command->type == HidDefinitions.SetFeatureFormat)
+            //     return SetFeature(command->payloadPtr, command->payloadSizeInBytes);
+
+            // Descriptors
+            // if (command->type == HID.QueryHIDReportDescriptorSizeDeviceCommandType)
+            //     return device.GetReportDescriptorSize();
+            // if (command->type == HID.QueryHIDReportDescriptorDeviceCommandType)
+            //     return device.GetReportDescriptor(command->payloadPtr, command->payloadSizeInBytes);
+            if (command->type == HID.QueryHIDParsedReportDescriptorDeviceCommandType)
+                return GetParsedReportDescriptor(command->payloadPtr, command->payloadSizeInBytes);
+
+            return -1;
         }
     }
 }

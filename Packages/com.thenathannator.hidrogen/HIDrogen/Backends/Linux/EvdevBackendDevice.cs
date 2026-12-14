@@ -6,25 +6,21 @@ using HIDrogen.Imports.Linux;
 using HIDrogen.Imports.Posix;
 using Unity.Collections;
 using Unity.Collections.LowLevel.Unsafe;
-using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 
 namespace HIDrogen.Backend.Linux
 {
     using static Evdev;
 
-    internal class EvdevBackendDevice : IDisposable
+    internal class EvdevBackendDevice : IBackendDevice
     {
-        private const int kMaxReadErrors = 3;
         private const int kMaxReadRetries = 3;
 
-        private EvdevBackend m_Backend;
-        private InputDevice m_Device;
         private EvdevCapabilities m_Capabilities;
 
-        private readonly string m_Syspath;
-        private readonly string m_EvdevPath;
         private fd m_Fd;
+
+        private int m_BackendDeviceId;
 
         private EvdevStateHandler m_StateHandlerLocked;
         private NativeArray<byte> m_StateLocked;
@@ -34,31 +30,12 @@ namespace HIDrogen.Backend.Linux
 
         private bool m_EventDropped;
 
-        public string syspath => m_Syspath;
-        public string evdevPath => m_EvdevPath;
-
-        public InputDevice device => m_Device;
-
-        public EvdevBackendDevice(
-            EvdevBackend backend,
-            EvdevBackend.AddContext addContext,
-            InputDevice device
-        )
+        public EvdevBackendDevice(fd fd, EvdevCapabilities capabilities)
         {
-            m_Backend = backend;
-            m_Device = device;
+            m_Fd = fd;
+            m_Capabilities = capabilities;
 
-            m_Capabilities = addContext.capabilities;
-            m_Syspath = addContext.syspath;
-            m_EvdevPath = addContext.evdevPath;
-
-            m_Fd = Fcntl.open(addContext.evdevPath, Fcntl.O_RDONLY | Fcntl.O_CLOEXEC);
-            if (m_Fd == null || m_Fd.IsInvalid)
-            {
-                throw new Exception(Logging.MakeLastErrorMessage("Failed to open evdev device"));
-            }
-
-            m_StateHandlerLocked = new EvdevStateHandler(addContext.capabilities);
+            m_StateHandlerLocked = new EvdevStateHandler(capabilities);
 
             // State events will be accumulated and sent on SYN_REPORT
             // Using delta-state events is incompatible with PlasticBand-Unity's state translation
@@ -67,27 +44,19 @@ namespace HIDrogen.Backend.Linux
             // Clear deadzones
             // No need to lock yet since the read thread hasn't been started yet
             RemoveDeadzonesLocked();
-
-            m_ReadThread = new Thread(ReadThread) { IsBackground = true };
-            m_ReadThread.Start();
         }
 
         public void Dispose()
         {
-            m_ThreadStop?.Set();
-
-            if (m_ReadThread != null && m_ReadThread.IsAlive)
-            {
-                m_ReadThread?.Join();
-                m_ReadThread = null;
-            }
+            StopThread();
 
             m_ThreadStop?.Dispose();
             m_ThreadStop = null;
 
             if (m_Fd != null)
             {
-                // why is this global data, exactly...?
+                // Dear Linux: why is this global data?
+                // We need to reset it when we're done, otherwise our changes will continue to apply elsewhere
                 RestoreDeadzonesLocked();
 
                 m_Fd?.Dispose();
@@ -101,9 +70,37 @@ namespace HIDrogen.Backend.Linux
                 m_StateLocked.Dispose();
                 m_StateLocked = default;
             }
+        }
 
-            m_Backend = null;
-            m_Device = null;
+        public void OnAdded(int backendDeviceId)
+        {
+            m_BackendDeviceId = backendDeviceId;
+            StartThread();
+        }
+
+        public void OnRemoved()
+        {
+            StopThread();
+            m_BackendDeviceId = 0;
+        }
+
+        private void StartThread()
+        {
+            m_ThreadStop?.Reset();
+
+            m_ReadThread = new Thread(ReadThread) { IsBackground = true };
+            m_ReadThread.Start();
+        }
+
+        private void StopThread()
+        {
+            m_ThreadStop?.Set();
+
+            if (m_ReadThread != null && m_ReadThread.IsAlive)
+            {
+                m_ReadThread?.Join();
+                m_ReadThread = null;
+            }
         }
 
         private unsafe void ReadThread()
@@ -118,19 +115,18 @@ namespace HIDrogen.Backend.Linux
             // Stack-allocated data is not initialized
             UnsafeUtility.MemClear(eventBuffer, eventBufferCount * sizeof(input_event));
 
-            int errorCount = 0;
-            while (!m_ThreadStop.WaitOne(1) && errorCount < kMaxReadErrors)
+            while (!m_ThreadStop.WaitOne(1))
             {
                 lock (m_Fd)
                 {
                     // Wait for new events to come in
-                    if (!IsReadAvailable(ref errorCount))
+                    if (!IsReadAvailable())
                     {
                         continue;
                     }
 
                     // Read new events
-                    int eventsRead = ReadEvents(eventBuffer, eventBufferCount, ref errorCount);
+                    int eventsRead = ReadEvents(eventBuffer, eventBufferCount);
                     if (eventsRead < 0)
                     {
                         continue;
@@ -142,28 +138,23 @@ namespace HIDrogen.Backend.Linux
                         ref readonly var ev = ref eventBuffer[i];
                         ProcessEventLocked(ev);
                     }
-
-                    errorCount = 0;
                 }
             }
-
-            m_Backend.QueueDeviceRemove(m_Device);
         }
 
-        private bool IsReadAvailable(ref int errorCount)
+        private bool IsReadAvailable()
         {
             var poll = new pollfd(m_Fd, Fcntl.POLLIN);
             int result = Fcntl.poll(ref poll, 0);
             if (result < 0 && Posix.errno != Errno.EINTR)
             {
                 Logging.LastError($"Error while polling for device monitor events");
-                errorCount++;
             }
 
             return result > 0;
         }
 
-        private unsafe int ReadEvents(input_event* eventBuffer, int eventBufferCount, ref int errorCount)
+        private unsafe int ReadEvents(input_event* eventBuffer, int eventBufferCount)
         {
             for (int retryCount = 0; retryCount < kMaxReadRetries; retryCount++)
             {
@@ -183,7 +174,6 @@ namespace HIDrogen.Backend.Linux
                 if (errno.IsDeviceDisconnect())
                 {
                     // Device has been disconnected
-                    errorCount = kMaxReadErrors;
                     return -1;
                 }
 
@@ -197,7 +187,6 @@ namespace HIDrogen.Backend.Linux
             }
 
             Logging.LastError($"Failed to read evdev events");
-            errorCount++;
             return -1;
         }
 
@@ -259,7 +248,7 @@ namespace HIDrogen.Backend.Linux
 
         private void SendStateLocked()
         {
-            m_Backend.QueueStateEvent(m_Device, EvdevDefinitions.InputFormat, m_StateLocked);
+            BackendDeviceManager.QueueStateEvent(m_BackendDeviceId, EvdevDefinitions.InputFormat, m_StateLocked);
 
             // Clear rels, they don't have persistent state
             m_StateHandlerLocked.ClearRel(m_StateLocked);
@@ -380,7 +369,7 @@ namespace HIDrogen.Backend.Linux
             }
         }
 
-        public unsafe long SyncState(InputDeviceCommand* _command)
+        private unsafe long SyncState(InputDeviceCommand* _command)
         {
             lock (m_Fd)
             {
@@ -388,6 +377,25 @@ namespace HIDrogen.Backend.Linux
             }
 
             return InputDeviceCommand.GenericSuccess;
+        }
+
+        public unsafe long ExecuteCommand(InputDeviceCommand* command)
+        {
+            // System commands
+            // if (command->type == EnableDeviceCommand.Type)
+            //     return Enable(command);
+            // if (command->type == DisableDeviceCommand.Type)
+            //     return Disable(command);
+            // if (command->type == QueryEnabledStateCommand.Type)
+            //     return IsEnabled(command);
+            if (command->type == RequestSyncCommand.Type)
+                return SyncState(command);
+            // if (command->type == RequestResetCommand.Type)
+            //     return ResetState(command);
+            // if (command->type == QueryCanRunInBackground.Type)
+            //     return CanRunInBackground(command);
+
+            return -1;
         }
     }
 }

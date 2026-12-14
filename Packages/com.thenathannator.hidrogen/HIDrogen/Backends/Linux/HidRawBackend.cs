@@ -10,16 +10,13 @@ using HIDrogen.LowLevel;
 using HIDrogen.Services.Linux;
 using HIDrogen.Utilities;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.HID;
 using UnityEngine.InputSystem.Layouts;
-using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.Utilities;
 
 namespace HIDrogen.Backend.Linux
 {
-    internal class HidRawBackend : CustomInputBackend<HidRawDevice, HidRawBackend.AddContext>,
-        IUdevProbe
+    internal class HidRawBackend : ICustomInputBackend, IUdevProbe
     {
         internal struct AddContext : IDisposable
         {
@@ -61,90 +58,23 @@ namespace HIDrogen.Backend.Linux
             )
             .CreateDelegate(typeof(HIDParser_ParseReportDescriptor));
 
-        private readonly Dictionary<string, List<HidRawDevice>> m_DevicesBySyspath
-            = new Dictionary<string, List<HidRawDevice>>();
+        private readonly Dictionary<string, List<int>> m_BackendIdsBySyspath = new Dictionary<string, List<int>>();
 
-        protected override void OnDispose()
+        public void Dispose()
         {
         }
 
-        protected override void OnStop()
+        public void Start()
         {
-            base.OnStop();
-
-            foreach (var p in m_DevicesBySyspath)
-            {
-                foreach (var device in p.Value)
-                {
-                    device?.Dispose();
-                }
-            }
-            m_DevicesBySyspath.Clear();
         }
 
-        protected override HidRawDevice OnDeviceAdded(InputDevice device, AddContext context)
+        public void Stop()
         {
-            var backendDevice = new HidRawDevice(this, context, device);
-
-            if (!m_DevicesBySyspath.TryGetValue(context.syspath, out var devices))
-            {
-                devices = new List<HidRawDevice>();
-                m_DevicesBySyspath.Add(context.syspath, devices);
-            }
-            devices.Add(backendDevice);
-
-            return backendDevice;
+            m_BackendIdsBySyspath.Clear();
         }
 
-        protected override void OnDeviceRemoved(HidRawDevice device)
+        public void Update()
         {
-            if (m_DevicesBySyspath.TryGetValue(device.syspath, out var devices))
-            {
-                devices.Remove(device);
-                if (devices.Count < 1)
-                {
-                    m_DevicesBySyspath.Remove(device.syspath);
-                }
-            }
-
-            device.Dispose();
-        }
-
-        protected override unsafe long? OnDeviceCommand(HidRawDevice device, InputDeviceCommand* command)
-        {
-            // TODO
-            // System commands
-            // if (command->type == EnableDeviceCommand.Type)
-            //     return Enable(command);
-            // if (command->type == DisableDeviceCommand.Type)
-            //     return Disable(command);
-            // if (command->type == QueryEnabledStateCommand.Type)
-            //     return IsEnabled(command);
-            // if (command->type == RequestSyncCommand.Type)
-            //     return SyncState(command);
-            // if (command->type == RequestResetCommand.Type)
-            //     return ResetState(command);
-            // if (command->type == QueryCanRunInBackground.Type)
-            //     return CanRunInBackground(command);
-
-            // Reports
-            if (command->type == OutputFormat)
-                return device.SendOutput(command->payloadPtr, command->payloadSizeInBytes);
-            // These don't have any (documented, at least) format codes
-            // if (command->type == HidDefinitions.GetFeatureFormat)
-            //     return GetFeature(command->payloadPtr, command->payloadSizeInBytes);
-            // if (command->type == HidDefinitions.SetFeatureFormat)
-            //     return SetFeature(command->payloadPtr, command->payloadSizeInBytes);
-
-            // Descriptors
-            // if (command->type == HID.QueryHIDReportDescriptorSizeDeviceCommandType)
-            //     return device.GetReportDescriptorSize();
-            // if (command->type == HID.QueryHIDReportDescriptorDeviceCommandType)
-            //     return device.GetReportDescriptor(command->payloadPtr, command->payloadSizeInBytes);
-            if (command->type == HID.QueryHIDParsedReportDescriptorDeviceCommandType)
-                return device.GetParsedReportDescriptor(command->payloadPtr, command->payloadSizeInBytes);
-
-            return null;
         }
 
         public bool ProbeDeviceAdd(udev_context udev, udev_device device)
@@ -163,7 +93,7 @@ namespace HIDrogen.Backend.Linux
                     return false;
                 }
 
-                if (m_DevicesBySyspath.ContainsKey(syspath))
+                if (m_BackendIdsBySyspath.ContainsKey(syspath))
                 {
                     // Signal claimage so that this device is not considered by other backends
                     return true;
@@ -171,7 +101,7 @@ namespace HIDrogen.Backend.Linux
 
                 // Test whether the device can even be opened, as hidraw requires either special permissions
                 // or for udev rules to be set to allow unpriveleged access
-                using (var fd = Fcntl.open(hidrawPath, Fcntl.O_RDWR | Fcntl.O_CLOEXEC))
+                using (var fd = Fcntl.open(hidrawPath, Fcntl.O_RDONLY | Fcntl.O_CLOEXEC))
                 {
                     if (fd == null || fd.IsInvalid)
                     {
@@ -203,29 +133,54 @@ namespace HIDrogen.Backend.Linux
                         continue;
                     }
 
-                    var description = new InputDeviceDescription()
+                    // Each backend device gets its own fd for simplicity
+                    var hidrawFd = Fcntl.open(hidrawPath, Fcntl.O_RDWR | Fcntl.O_CLOEXEC);
+                    try
                     {
-                        interfaceName = InterfaceName,
-                        manufacturer = deviceInfo.manufacturer,
-                        product = deviceInfo.product,
-                        serial = deviceInfo.serial,
-                        version = deviceInfo.revision.ToString(CultureInfo.InvariantCulture),
-                        // capabilities = collectionDescriptor.ToJson(), // this will pretty-print, wasting memory
-                        capabilities = JsonUtility.ToJson(collectionDescriptor),
-                    };
-                    var context = new AddContext()
-                    {
-                        syspath = syspath,
-                        hidrawPath = hidrawPath,
-                        descriptor = collectionDescriptor,
-                    };
+                        if (hidrawFd == null || hidrawFd.IsInvalid)
+                        {
+                            // Try again with read-only access
+                            hidrawFd = Fcntl.open(hidrawPath, Fcntl.O_RDONLY | Fcntl.O_CLOEXEC);
+                            if (hidrawFd == null || hidrawFd.IsInvalid)
+                            {
+                                Logging.LastError($"Failed to open hidraw device for collection {i + 1}");
+                                continue;
+                            }
+                        }
 
-                    AddDeviceNow(description, context);
+                        var description = new InputDeviceDescription()
+                        {
+                            interfaceName = InterfaceName,
+                            manufacturer = deviceInfo.manufacturer,
+                            product = deviceInfo.product,
+                            serial = deviceInfo.serial,
+                            version = deviceInfo.revision.ToString(CultureInfo.InvariantCulture),
+                            // capabilities = collectionDescriptor.ToJson(), // this will pretty-print, wasting memory
+                            capabilities = JsonUtility.ToJson(collectionDescriptor),
+                        };
+                        var backendDevice = new HidRawBackendDevice(hidrawFd, collectionDescriptor);
+
+                        if (!BackendDeviceManager.TryAddDeviceNow(backendDevice, description, out int backendDeviceId))
+                        {
+                            continue;
+                        }
+
+                        if (!m_BackendIdsBySyspath.TryGetValue(syspath, out var ids))
+                        {
+                            ids = new List<int>();
+                            m_BackendIdsBySyspath.Add(syspath, ids);
+                        }
+                        ids.Add(backendDeviceId);
+                    }
+                    catch
+                    {
+                        hidrawFd.Dispose();
+                        throw;
+                    }
                 }
 
-                if (!m_DevicesBySyspath.ContainsKey(syspath))
+                if (!m_BackendIdsBySyspath.ContainsKey(syspath))
                 {
-                    // Device addition failed
                     Logging.Verbose($"Failed to add hidraw device {hidrawPath}");
                     return false;
                 }
@@ -244,24 +199,17 @@ namespace HIDrogen.Backend.Linux
                 }
 
                 string syspath = hidraw.get_syspath().ToString();
-                string hidrawPath = hidraw.get_devnode().ToString();
-                if (syspath != null &&
-                    hidrawPath != null &&
-                    m_DevicesBySyspath.TryGetValue(syspath, out var backendDevices))
+                if (syspath != null && m_BackendIdsBySyspath.TryGetValue(syspath, out var backendIds))
                 {
-                    Logging.Verbose($"Removing hidraw device {hidrawPath}");
-                    // Remove from lookup first so that OnDeviceRemoved doesn't cause enumeration errors
-                    m_DevicesBySyspath.Remove(syspath);
+                    Logging.Verbose($"Removing hidraw device {hidraw.get_devnode().ToString()}");
 
-                    foreach (var dev in backendDevices)
+                    foreach (int id in backendIds)
                     {
-                        if (dev != null)
-                        {
-                            RemoveDeviceNow(dev.device);
-                        }
+                        BackendDeviceManager.RemoveDeviceNow(id);
                     }
 
-                    backendDevices.Clear();
+                    backendIds.Clear();
+                    m_BackendIdsBySyspath.Remove(syspath);
                 }
             }
         }
