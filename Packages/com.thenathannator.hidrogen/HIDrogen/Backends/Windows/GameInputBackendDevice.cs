@@ -1,6 +1,7 @@
 #if UNITY_STANDALONE_WIN
 using System;
 using System.Threading;
+using HIDrogen.Devices.LowLevel;
 using HIDrogen.Imports.Windows;
 using SharpGameInput.v0;
 using Unity.Collections;
@@ -223,7 +224,7 @@ namespace HIDrogen.Backend.Windows
                 UnsafeUtility.MemCpy(m_LastReport.GetUnsafePtr(), buffer, readSize);
                 m_LastReportLength = readSize;
 
-                BackendDeviceManager.QueueStateEvent(m_BackendDeviceId, GameInputBackend.InputFormat, buffer, readSize);
+                BackendDeviceManager.QueueStateEvent(m_BackendDeviceId, GameInputDefinitions.InputFormat, buffer, readSize);
             }
             finally
             {
@@ -308,7 +309,7 @@ namespace HIDrogen.Backend.Windows
             //     return CanRunInBackground(command);
 
             // Reports
-            if (command->type == GameInputBackend.OutputFormat)
+            if (command->type == GameInputDefinitions.OutputFormat)
                 return SendReport(command->payloadPtr, command->payloadSizeInBytes);
 
             return -1;

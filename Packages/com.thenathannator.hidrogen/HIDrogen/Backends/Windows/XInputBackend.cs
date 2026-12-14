@@ -1,5 +1,6 @@
 ﻿#if UNITY_STANDALONE_WIN
 using System;
+using HIDrogen.Devices.LowLevel;
 using HIDrogen.Imports.Windows;
 using UnityEngine;
 using UnityEngine.InputSystem.Layouts;

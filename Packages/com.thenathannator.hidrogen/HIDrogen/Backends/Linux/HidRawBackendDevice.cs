@@ -1,6 +1,7 @@
 #if UNITY_STANDALONE_LINUX
 using System.Text;
 using System.Threading;
+using HIDrogen.Devices.LowLevel;
 using HIDrogen.Imports.Linux;
 using HIDrogen.Imports.Posix;
 using Unity.Collections.LowLevel.Unsafe;
@@ -101,7 +102,7 @@ namespace HIDrogen.Backend.Linux
 
                 if (bytesRead > 0)
                 {
-                    BackendDeviceManager.QueueStateEvent(m_BackendDeviceId, HidRawBackend.InputFormat, readBuffer, bytesRead);
+                    BackendDeviceManager.QueueStateEvent(m_BackendDeviceId, HidDefinitions.InputFormat, readBuffer, bytesRead);
                 }
             }
         }
@@ -279,7 +280,7 @@ namespace HIDrogen.Backend.Linux
             //     return CanRunInBackground(command);
 
             // Reports
-            if (command->type == HidRawBackend.OutputFormat)
+            if (command->type == HidDefinitions.OutputFormat)
                 return SendOutput(command->payloadPtr, command->payloadSizeInBytes);
             // These don't have any (documented, at least) format codes
             // if (command->type == HidDefinitions.GetFeatureFormat)

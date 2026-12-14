@@ -1,19 +1,15 @@
 #if UNITY_STANDALONE_WIN
 using System;
 using System.Collections.Concurrent;
+using HIDrogen.Devices.LowLevel;
 using SharpGameInput.v0;
 using UnityEngine;
 using UnityEngine.InputSystem.Layouts;
-using UnityEngine.InputSystem.Utilities;
 
 namespace HIDrogen.Backend.Windows
 {
     internal partial class GameInputBackend : ICustomInputService
     {
-        public const string InterfaceName = "GameInput";
-        public static readonly FourCC InputFormat = new FourCC('G', 'I', 'P');
-        public static readonly FourCC OutputFormat = new FourCC('G', 'I', 'P', 'O');
-
         private IGameInput m_GameInput;
 
         private readonly ConcurrentDictionary<IGameInputDevice, int> m_DeviceIdsByInstance
@@ -122,7 +118,7 @@ namespace HIDrogen.Backend.Windows
 
             var description = new InputDeviceDescription()
             {
-                interfaceName = InterfaceName,
+                interfaceName = GameInputDefinitions.InterfaceName,
                 serial = info.deviceId.ToString(),
                 version = info.revisionNumber.ToString(),
                 capabilities = JsonUtility.ToJson(capabilities)

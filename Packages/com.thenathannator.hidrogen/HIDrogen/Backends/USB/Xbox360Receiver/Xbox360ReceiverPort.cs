@@ -1,8 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.Threading;
+using HIDrogen.Devices.LowLevel;
 using HIDrogen.Imports;
-using HIDrogen.Imports.Windows;
 using UnityEngine;
 using UnityEngine.InputSystem.Layouts;
 using UnityEngine.InputSystem.LowLevel;

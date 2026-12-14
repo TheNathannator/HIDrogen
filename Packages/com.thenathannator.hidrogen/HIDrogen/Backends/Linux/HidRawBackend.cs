@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Reflection;
+using HIDrogen.Devices.LowLevel;
 using HIDrogen.Imports.Linux;
 using HIDrogen.Imports.Posix;
 using HIDrogen.LowLevel;
@@ -11,7 +11,6 @@ using HIDrogen.Utilities;
 using UnityEngine;
 using UnityEngine.InputSystem.HID;
 using UnityEngine.InputSystem.Layouts;
-using UnityEngine.InputSystem.Utilities;
 
 namespace HIDrogen.Backend.Linux
 {
@@ -27,35 +26,6 @@ namespace HIDrogen.Backend.Linux
             {
             }
         }
-
-        public const string InterfaceName = "HID";
-        public static readonly FourCC InputFormat = new FourCC('H', 'I', 'D');
-        public static readonly FourCC OutputFormat = new FourCC('H', 'I', 'D', 'O');
-
-        // Get built-in HID descriptor parsing so we don't have to implement our own
-        private unsafe delegate bool HIDParser_ParseReportDescriptor(
-            byte* bufferPtr,
-            int bufferLength,
-            ref HID.HIDDeviceDescriptor deviceDescriptor
-        );
-
-        private static readonly HIDParser_ParseReportDescriptor s_ParseReportDescriptor =
-            (HIDParser_ParseReportDescriptor)
-            Assembly.GetAssembly(typeof(HID))
-            .GetType("UnityEngine.InputSystem.HID.HIDParser")
-            .GetMethod(
-                "ParseReportDescriptor",
-                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static,
-                null,
-                new Type[]
-                {
-                    typeof(byte).MakePointerType(),
-                    typeof(int),
-                    typeof(HID.HIDDeviceDescriptor).MakeByRefType()
-                },
-                null
-            )
-            .CreateDelegate(typeof(HIDParser_ParseReportDescriptor));
 
         private readonly Dictionary<string, List<int>> m_BackendIdsBySyspath = new Dictionary<string, List<int>>();
 
@@ -153,7 +123,7 @@ namespace HIDrogen.Backend.Linux
 
                         var description = new InputDeviceDescription()
                         {
-                            interfaceName = InterfaceName,
+                            interfaceName = HidDefinitions.InterfaceName,
                             manufacturer = deviceInfo.manufacturer,
                             product = deviceInfo.product,
                             serial = deviceInfo.serial,
@@ -399,7 +369,7 @@ namespace HIDrogen.Backend.Linux
                         return false;
                     }
 
-                    return s_ParseReportDescriptor(descriptorBytes.value, bytesRead, ref descriptor);
+                    return HidDefinitions.ParseReportDescriptor(descriptorBytes.value, bytesRead, ref descriptor);
                 }
             }
             catch (Exception ex)

@@ -1,5 +1,6 @@
 #if UNITY_STANDALONE_WIN
 using System.Threading;
+using HIDrogen.Devices.LowLevel;
 using HIDrogen.Imports.Windows;
 using UnityEngine.InputSystem.LowLevel;
 
