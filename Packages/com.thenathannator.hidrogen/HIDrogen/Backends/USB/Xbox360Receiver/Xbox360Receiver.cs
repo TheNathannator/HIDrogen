@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using HIDrogen.Imports;
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.LowLevel;
 
 // XUSB open specification:
 // https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-xusbi/c79474e7-3968-43d1-8d2f-175d47bef43e
@@ -11,14 +9,7 @@ namespace HIDrogen.Backend.USB
 {
     using static libusb;
 
-    internal struct X360WirelessAddContext : IDisposable
-    {
-        public uint controllerIndex;
-
-        public void Dispose() { }
-    }
-
-    internal class X360Receiver : CustomInputBackend<X360WirelessController, X360WirelessAddContext>
+    internal class Xbox360Receiver : IDisposable
     {
         // Each wireless receiver supports up to 4 controllers.
         private const int kControllerCount = 4;
@@ -34,34 +25,22 @@ namespace HIDrogen.Backend.USB
         };
 
         private libusb_device_handle m_Handle;
-        private readonly X360WirelessController[] m_Controllers = new X360WirelessController[kControllerCount];
+        private readonly Xbox360ReceiverPort[] m_Controllers = new Xbox360ReceiverPort[kControllerCount];
 
-        private X360Receiver(libusb_device_handle handle)
+        private Xbox360Receiver(libusb_device_handle handle)
         {
             m_Handle = handle;
             // m_Controllers is initialized in Probe()
-        }
-
-        protected override void OnDispose()
-        {
-            m_Handle?.Dispose();
-            m_Handle = null;
-        }
-
-        protected override void OnStart()
-        {
-            base.OnStart();
 
 #if UNITY_EDITOR
             // Power off controllers when exiting play mode
             UnityEditor.EditorApplication.playModeStateChanged += PlayModeStateChanged;
 #endif
+
         }
 
-        protected override void OnStop()
+        public void Dispose()
         {
-            base.OnStop();
-
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.playModeStateChanged -= PlayModeStateChanged;
 #endif
@@ -71,6 +50,9 @@ namespace HIDrogen.Backend.USB
                 m_Controllers[i]?.Dispose();
                 m_Controllers[i] = null;
             }
+
+            m_Handle?.Dispose();
+            m_Handle = null;
         }
 
 #if UNITY_EDITOR
@@ -86,11 +68,13 @@ namespace HIDrogen.Backend.USB
         }
 #endif
 
+        #region Probing
+
         public static unsafe bool Probe(
             in libusb_temp_device device,
             libusb_device_handle handle,
             in libusb_device_descriptor descriptor,
-            out X360Receiver receiver
+            out Xbox360Receiver receiver
         )
         {
             receiver = null;
@@ -121,7 +105,7 @@ namespace HIDrogen.Backend.USB
             libusb_config_descriptor* config = null;
             try
             {
-                receiver = new X360Receiver(handle);
+                receiver = new Xbox360Receiver(handle);
 
                 var result = libusb_set_auto_detach_kernel_driver(handle, true);
                 libusb_checkerror(result, "Failed to detach USB device kernel driver");
@@ -165,7 +149,7 @@ namespace HIDrogen.Backend.USB
                         result = libusb_set_interface_alt_setting(handle, ifIndex, 0);
                         libusb_checkthrow(result, "Failed to set interface alternate setting");
 
-                        receiver.m_Controllers[controllerCount] = new X360WirelessController(
+                        receiver.m_Controllers[controllerCount] = new Xbox360ReceiverPort(
                             receiver,
                             handle,
                             controllerCount,
@@ -326,43 +310,6 @@ namespace HIDrogen.Backend.USB
             return true;
         }
 
-        protected override X360WirelessController OnDeviceAdded(InputDevice device, X360WirelessAddContext context)
-        {
-            var controller = m_Controllers[context.controllerIndex];
-            if (!controller.connected)
-            {
-                throw new Exception("Device was disconnected while queued for addition");
-            }
-
-            controller.SetDevice(device);
-
-            return controller;
-        }
-
-        protected override void OnDeviceRemoved(X360WirelessController device)
-        {
-        }
-
-        protected override unsafe long? OnDeviceCommand(X360WirelessController device, InputDeviceCommand* command)
-        {
-            // System commands
-            // if (command->type == EnableDeviceCommand.Type)
-            //     return Enable(command);
-            // if (command->type == DisableDeviceCommand.Type)
-            //     return Disable(command);
-            // if (command->type == QueryEnabledStateCommand.Type)
-            //     return IsEnabled(command);
-            // if (command->type == RequestSyncCommand.Type)
-            //     return SyncState(command);
-            // if (command->type == RequestResetCommand.Type)
-            //     return ResetState(command);
-            // if (command->type == QueryCanRunInBackground.Type)
-            //     return CanRunInBackground(command);
-
-            if (command->type == DualMotorRumbleCommand.Type)
-                return device.SetRumble((DualMotorRumbleCommand*)command);
-
-            return null;
-        }
+        #endregion
     }
 }

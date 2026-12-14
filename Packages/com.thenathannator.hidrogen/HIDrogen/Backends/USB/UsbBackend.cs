@@ -10,7 +10,7 @@ namespace HIDrogen.Backend.USB
 {
     using static libusb;
 
-    internal struct USBDeviceLocation
+    internal struct UsbDeviceLocation
     {
         public byte bus;
         public byte port;
@@ -18,7 +18,7 @@ namespace HIDrogen.Backend.USB
 
         public int deviceId => (bus << 16) | (port << 8) | address;
 
-        public USBDeviceLocation(byte bus, byte port, byte address)
+        public UsbDeviceLocation(byte bus, byte port, byte address)
         {
             this.bus = bus;
             this.port = port;
@@ -29,7 +29,7 @@ namespace HIDrogen.Backend.USB
         public override int GetHashCode() => (bus, port, address).GetHashCode();
     }
 
-    internal class USBService : ICustomInputService
+    internal class UsbBackend : ICustomInputService
     {
         private static readonly IntPtr s_LogCallback = Marshal.GetFunctionPointerForDelegate<libusb_log_cb>(LogCallback);
 
@@ -38,18 +38,18 @@ namespace HIDrogen.Backend.USB
         private Thread m_DeviceThread;
         private EventWaitHandle m_ThreadStop = new EventWaitHandle(false, EventResetMode.ManualReset);
 
-        private readonly Dictionary<USBDeviceLocation, ICustomInputService> m_Devices = new Dictionary<USBDeviceLocation, ICustomInputService>();
-        private readonly Dictionary<USBDeviceLocation, int> m_DeviceAttempts = new Dictionary<USBDeviceLocation, int>();
+        private readonly Dictionary<UsbDeviceLocation, IDisposable> m_Devices = new Dictionary<UsbDeviceLocation, IDisposable>();
+        private readonly Dictionary<UsbDeviceLocation, int> m_DeviceAttempts = new Dictionary<UsbDeviceLocation, int>();
 
-        private readonly HashSet<USBDeviceLocation> m_IgnoredDevices = new HashSet<USBDeviceLocation>();
+        private readonly HashSet<UsbDeviceLocation> m_IgnoredDevices = new HashSet<UsbDeviceLocation>();
 
         // Cached collections to avoid repeat allocations
-        private readonly HashSet<USBDeviceLocation> m_PresentDevices = new HashSet<USBDeviceLocation>();
-        private readonly List<USBDeviceLocation> m_RemovedDevices = new List<USBDeviceLocation>();
+        private readonly HashSet<UsbDeviceLocation> m_PresentDevices = new HashSet<UsbDeviceLocation>();
+        private readonly List<UsbDeviceLocation> m_RemovedDevices = new List<UsbDeviceLocation>();
 
         private bool m_Started = false;
 
-        public USBService()
+        public UsbBackend()
         {
             var result = libusb_init(out m_Context);
             if (result != libusb_error.SUCCESS)
@@ -137,7 +137,7 @@ namespace HIDrogen.Backend.USB
             foreach (var deviceHandle in list)
             {
                 var device = new libusb_temp_device(deviceHandle, ownsHandle: false);
-                var location = new USBDeviceLocation(
+                var location = new UsbDeviceLocation(
                     libusb_get_bus_number(device),
                     libusb_get_port_number(device),
                     libusb_get_device_address(device)
@@ -176,7 +176,7 @@ namespace HIDrogen.Backend.USB
 
         private void ProbeDevice(
             in libusb_temp_device device,
-            in USBDeviceLocation location
+            in UsbDeviceLocation location
         )
         {
             var result = libusb_get_device_descriptor(device, out var descriptor);
@@ -193,7 +193,6 @@ namespace HIDrogen.Backend.USB
                 result = libusb_open(device, out handle);
                 if (result == libusb_error.NOT_SUPPORTED || result == libusb_error.NOT_FOUND || result == libusb_error.ACCESS)
                 {
-                    Logging.Verbose($"Ignoring inaccessible USB device. Location {location}, hardware IDs: {descriptor.idVendor:X4}:{descriptor.idProduct:X4}");
                     m_IgnoredDevices.Add(location);
                     return;
                 }
@@ -204,7 +203,7 @@ namespace HIDrogen.Backend.USB
                     return;
                 }
 
-                if (X360Receiver.Probe(device, handle, descriptor, out var receiver))
+                if (Xbox360Receiver.Probe(device, handle, descriptor, out var receiver))
                 {
                     Logging.Verbose($"Found Xbox 360 receiver. Location: {location}, hardware IDs: {descriptor.idVendor:X4}:{descriptor.idProduct:X4}");
                     AddDevice(location, receiver);
@@ -212,7 +211,6 @@ namespace HIDrogen.Backend.USB
                     return;
                 }
 
-                Logging.Verbose($"Ignoring unrecognized USB device. Location {location}, hardware IDs: {descriptor.idVendor:X4}:{descriptor.idProduct:X4}");
                 m_IgnoredDevices.Add(location);
             }
             catch (Exception ex)
@@ -229,13 +227,12 @@ namespace HIDrogen.Backend.USB
             }
         }
 
-        private void AddDevice(in USBDeviceLocation location, ICustomInputService device)
+        private void AddDevice(in UsbDeviceLocation location, IDisposable device)
         {
-            device.Start();
             m_Devices.Add(location, device);
         }
 
-        private void RemoveDevice(in USBDeviceLocation location)
+        private void RemoveDevice(in UsbDeviceLocation location)
         {
             if (m_Devices.TryGetValue(location, out var device))
             {
@@ -244,7 +241,7 @@ namespace HIDrogen.Backend.USB
             }
         }
 
-        private void OnProbeFailure(in USBDeviceLocation location)
+        private void OnProbeFailure(in UsbDeviceLocation location)
         {
             if (!m_DeviceAttempts.TryGetValue(location, out int attempts))
             {

@@ -9,7 +9,7 @@ namespace HIDrogen
     {
         static partial void PlatformInitialize()
         {
-            ServiceManager.TryCreateService<USBService>();
+            ServiceManager.TryCreateService<UsbBackend>();
 #if UNITY_2022_2_OR_NEWER
             ServiceManager.TryCreateService<XInputBackend>();
 #endif

@@ -21,7 +21,7 @@ namespace HIDrogen
             ServiceManager.TryCreateService<EvdevBackend>();
             ServiceManager.TryCreateService<HidRawBackend>();
             // TODO: Temporarily disabled until it can be integrated with UdevDeviceMonitor
-            // BackendManager.TryCreateService<USBService>();
+            // BackendManager.TryCreateService<UsbBackend>();
         }
 
         static partial void PlatformUninitialize()

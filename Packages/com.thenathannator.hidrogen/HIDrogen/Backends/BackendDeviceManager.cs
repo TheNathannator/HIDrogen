@@ -170,7 +170,10 @@ namespace HIDrogen.Backend
 
         public static void QueueDeviceRemove(int backendDeviceId)
         {
-            s_RemovalQueue.Add(backendDeviceId);
+            if (backendDeviceId != InvalidId)
+            {
+                s_RemovalQueue.Add(backendDeviceId);
+            }
         }
 
         public static bool TryAddDeviceNow(

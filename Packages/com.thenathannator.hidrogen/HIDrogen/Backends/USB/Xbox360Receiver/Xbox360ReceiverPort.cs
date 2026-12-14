@@ -4,7 +4,6 @@ using System.Threading;
 using HIDrogen.Imports;
 using HIDrogen.Imports.Windows;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Layouts;
 using UnityEngine.InputSystem.LowLevel;
 
@@ -15,7 +14,7 @@ namespace HIDrogen.Backend.USB
 {
     using static libusb;
 
-    internal enum X360LedState : byte
+    internal enum Xbox360LedState : byte
     {
         Off = 0,
 
@@ -38,7 +37,7 @@ namespace HIDrogen.Backend.USB
         BlinkAll = 14,
     }
 
-    internal class X360WirelessController : IDisposable
+    internal class Xbox360ReceiverPort : IDisposable
     {
         private enum ConnectionState
         {
@@ -94,7 +93,7 @@ namespace HIDrogen.Backend.USB
             },
         };
 
-        private X360Receiver m_Receiver;
+        private Xbox360Receiver m_Receiver;
         private libusb_device_handle m_Handle;
 
         private Thread m_Thread;
@@ -104,9 +103,11 @@ namespace HIDrogen.Backend.USB
         private readonly byte m_InEndpoint;
         private readonly byte m_OutEndpoint;
 
-        private XInputCapabilities m_Capabilities = s_DefaultCapabilities;
-        private InputDevice m_Device;
         private readonly uint m_ControllerIndex;
+
+        private int m_BackendDeviceId;
+
+        private XInputCapabilities m_Capabilities = s_DefaultCapabilities;
 
         private ConnectionState m_ConnectionState;
         private readonly Stopwatch m_StateTimer = new Stopwatch();
@@ -114,8 +115,8 @@ namespace HIDrogen.Backend.USB
 
         public bool connected => m_ConnectionState != ConnectionState.Disconnected;
 
-        public X360WirelessController(
-            X360Receiver receiver,
+        public Xbox360ReceiverPort(
+            Xbox360Receiver receiver,
             libusb_device_handle handle,
             uint controllerIndex,
             int interfaceIndex,
@@ -152,12 +153,6 @@ namespace HIDrogen.Backend.USB
             m_ThreadStop?.Dispose();
             m_ThreadStop = null;
 
-            if (m_Device != null)
-            {
-                m_Receiver?.QueueDeviceRemove(m_Device);
-                m_Device = null;
-            }
-
             m_ConnectionState = ConnectionState.Disconnected;
             m_StateTimer.Stop();
 
@@ -172,11 +167,6 @@ namespace HIDrogen.Backend.USB
             }
 
             m_Receiver = null;
-        }
-
-        public void SetDevice(InputDevice device)
-        {
-            m_Device = device;
         }
 
         private void OnConnect()
@@ -199,12 +189,8 @@ namespace HIDrogen.Backend.USB
                 return;
             }
 
-            if (m_Device != null)
-            {
-                m_Receiver.QueueDeviceRemove(m_Device);
-            }
-
             m_Capabilities = s_DefaultCapabilities;
+            BackendDeviceManager.QueueDeviceRemove(m_BackendDeviceId);
             SetConnectionState(ConnectionState.Disconnected);
         }
 
@@ -216,12 +202,9 @@ namespace HIDrogen.Backend.USB
                 // User index is not included since this backend will not match up with XInput
                 capabilities = JsonUtility.ToJson(m_Capabilities),
             };
+            var backendDevice = new Xbox360ReceiverBackendDevice(this);
 
-            m_Receiver.QueueDeviceAdd(description, new X360WirelessAddContext()
-            {
-                controllerIndex = m_ControllerIndex
-            });
-
+            m_BackendDeviceId = BackendDeviceManager.QueueDeviceAdd(backendDevice, description);
             SetConnectionState(ConnectionState.Connected);
         }
 
@@ -463,10 +446,7 @@ namespace HIDrogen.Backend.USB
                 }
                 case 0x13: // Controller input data
                 {
-                    if (m_Device != null)
-                    {
-                        m_Receiver.QueueStateEvent(m_Device, XInputDefinitions.InputFormat, payload, 6, 18);
-                    }
+                    BackendDeviceManager.QueueStateEvent(m_BackendDeviceId, XInputDefinitions.InputFormat, payload, 6, 18);
                     break;
                 }
                 default:
@@ -518,10 +498,10 @@ namespace HIDrogen.Backend.USB
             // Set player LED
             switch (m_ControllerIndex)
             {
-                case 0: SetLED(X360LedState.Player1Blink); break;
-                case 1: SetLED(X360LedState.Player2Blink); break;
-                case 2: SetLED(X360LedState.Player3Blink); break;
-                case 3: SetLED(X360LedState.Player4Blink); break;
+                case 0: SetLED(Xbox360LedState.Player1Blink); break;
+                case 1: SetLED(Xbox360LedState.Player2Blink); break;
+                case 2: SetLED(Xbox360LedState.Player3Blink); break;
+                case 3: SetLED(Xbox360LedState.Player4Blink); break;
             }
 
             // Request additional capabilities data and wait for it to be received
@@ -673,7 +653,7 @@ namespace HIDrogen.Backend.USB
             SendOutputRequest(payload, LENGTH);
         }
 
-        public unsafe void SetLED(X360LedState ledState)
+        public unsafe void SetLED(Xbox360LedState ledState)
         {
             const int LENGTH = kOutputReportLength;
 
