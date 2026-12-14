@@ -2,13 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
-using HIDrogen.Backend;
-using HIDrogen.Backend.USB;
 using HIDrogen.Imports;
 using HIDrogen.LowLevel;
 using UnityEngine;
 
-namespace HIDrogen.Services.USB
+namespace HIDrogen.Backend.USB
 {
     using static libusb;
 
@@ -40,7 +38,7 @@ namespace HIDrogen.Services.USB
         private Thread m_DeviceThread;
         private EventWaitHandle m_ThreadStop = new EventWaitHandle(false, EventResetMode.ManualReset);
 
-        private readonly Dictionary<USBDeviceLocation, ICustomInputBackend> m_Devices = new Dictionary<USBDeviceLocation, ICustomInputBackend>();
+        private readonly Dictionary<USBDeviceLocation, ICustomInputService> m_Devices = new Dictionary<USBDeviceLocation, ICustomInputService>();
         private readonly Dictionary<USBDeviceLocation, int> m_DeviceAttempts = new Dictionary<USBDeviceLocation, int>();
 
         private readonly HashSet<USBDeviceLocation> m_IgnoredDevices = new HashSet<USBDeviceLocation>();
@@ -231,7 +229,7 @@ namespace HIDrogen.Services.USB
             }
         }
 
-        private void AddDevice(in USBDeviceLocation location, ICustomInputBackend device)
+        private void AddDevice(in USBDeviceLocation location, ICustomInputService device)
         {
             device.Start();
             m_Devices.Add(location, device);

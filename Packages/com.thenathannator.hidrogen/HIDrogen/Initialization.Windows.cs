@@ -1,7 +1,7 @@
 #if UNITY_STANDALONE_WIN
 using HIDrogen.Backend;
 using HIDrogen.Backend.Windows;
-using HIDrogen.Services.USB;
+using HIDrogen.Backend.USB;
 
 namespace HIDrogen
 {
@@ -9,11 +9,11 @@ namespace HIDrogen
     {
         static partial void PlatformInitialize()
         {
-            BackendManager.TryCreateService<USBService>();
+            ServiceManager.TryCreateService<USBService>();
 #if UNITY_2022_2_OR_NEWER
-            BackendManager.TryCreateBackend<XInputBackend>();
+            ServiceManager.TryCreateService<XInputBackend>();
 #endif
-            BackendManager.TryCreateBackend<GameInputBackend>();
+            ServiceManager.TryCreateService<GameInputBackend>();
         }
 
         static partial void PlatformUninitialize()

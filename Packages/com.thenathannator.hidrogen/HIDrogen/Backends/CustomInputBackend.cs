@@ -12,7 +12,7 @@ using UnityEngine.InputSystem.Utilities;
 
 namespace HIDrogen
 {
-    internal abstract class CustomInputBackend<TBackendDevice, TAddContext> : ICustomInputBackend
+    internal abstract class CustomInputBackend<TBackendDevice, TAddContext> : ICustomInputService
         where TBackendDevice : class
         where TAddContext : IDisposable
     {
@@ -63,6 +63,11 @@ namespace HIDrogen
                 m_MainThreadId = Thread.CurrentThread.ManagedThreadId;
                 OnStart();
             }
+        }
+
+        public void LateStart()
+        {
+            // no work to do
         }
 
         public void Stop()

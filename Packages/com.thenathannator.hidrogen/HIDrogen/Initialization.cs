@@ -61,7 +61,7 @@ namespace HIDrogen
             {
                 Logging.Verbose("Starting backends");
 
-                BackendManager.Start();
+                ServiceManager.Start();
                 BackendDeviceManager.Start();
 
                 InputSystem.onBeforeUpdate += OnUpdate;
@@ -94,7 +94,7 @@ namespace HIDrogen
                 unsafe { InputSystem.onDeviceCommand -= OnDeviceCommand; }
 
                 BackendDeviceManager.Stop();
-                BackendManager.Stop();
+                ServiceManager.Stop();
 
                 PlatformUninitialize();
             }
@@ -110,7 +110,7 @@ namespace HIDrogen
 
         private static void OnUpdate()
         {
-            BackendManager.Update();
+            ServiceManager.Update();
             BackendDeviceManager.Update();
         }
 

@@ -11,14 +11,6 @@ using UnityEngine.InputSystem.Utilities;
 
 namespace HIDrogen.Backend
 {
-    internal interface IBackendDevice : IDisposable
-    {
-        void OnAdded(int backendDeviceId);
-        void OnRemoved();
-
-        unsafe long ExecuteCommand(InputDeviceCommand* command);
-    }
-
     internal static class BackendDeviceManager
     {
         private class DeviceEntry

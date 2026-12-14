@@ -9,7 +9,6 @@ using HIDrogen.Imports;
 using HIDrogen.Imports.Linux;
 using HIDrogen.Imports.Posix;
 using HIDrogen.LowLevel;
-using HIDrogen.Services.Linux;
 using HIDrogen.Utilities;
 using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
@@ -23,7 +22,7 @@ namespace HIDrogen.Backend.Linux
 {
     using static Evdev;
 
-    internal partial class EvdevBackend : ICustomInputBackend, IUdevProbe
+    internal partial class EvdevBackend : ICustomInputService, IUdevProbe
     {
         private readonly Dictionary<string, int> m_BackendIdsBySyspath = new Dictionary<string, int>();
 
@@ -32,6 +31,10 @@ namespace HIDrogen.Backend.Linux
         }
 
         public void Start()
+        {
+        }
+
+        public void LateStart()
         {
         }
 
@@ -94,7 +97,7 @@ namespace HIDrogen.Backend.Linux
                     return false;
                 }
 
-                var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
+                var filter = ServiceManager.TryGetService<LinuxDeviceFilter>();
 
                 if (!CollectDeviceInfo(udev, device, evdevFd, out var deviceInfo) ||
                     (filter != null && !filter.IsDeviceAllowed(device, deviceInfo)) ||
@@ -465,7 +468,7 @@ namespace HIDrogen.Backend.Linux
             ref LinuxDeviceInfo deviceInfo
         )
         {
-            var steamManager = BackendManager.TryGetService<LinuxSteamManager>();
+            var steamManager = ServiceManager.TryGetService<LinuxSteamManager>();
             if (steamManager != null && steamManager.GetVirtualDeviceInfo(evdev, out var steamInfo))
             {
                 deviceInfo.product = steamInfo.name;

@@ -1,8 +1,7 @@
 #if UNITY_STANDALONE_LINUX
 using HIDrogen.Backend;
 using HIDrogen.Backend.Linux;
-using HIDrogen.Services.Linux;
-using HIDrogen.Services.USB;
+using HIDrogen.Backend.USB;
 
 namespace HIDrogen
 {
@@ -10,13 +9,17 @@ namespace HIDrogen
     {
         static partial void PlatformInitialize()
         {
-            BackendManager.TryCreateBackend<EvdevBackend>();
-            BackendManager.TryCreateBackend<HidRawBackend>();
+            // Note: Creation order dictates update order
 
-            BackendManager.TryCreateService<LinuxShim>();
-            BackendManager.TryCreateService<LinuxDeviceFilter>();
-            BackendManager.TryCreateService<LinuxSteamManager>();
-            BackendManager.TryCreateService<UdevDeviceMonitor>();
+            // Services go first
+            ServiceManager.TryCreateService<LinuxShim>();
+            ServiceManager.TryCreateService<LinuxDeviceFilter>();
+            ServiceManager.TryCreateService<LinuxSteamManager>();
+            ServiceManager.TryCreateService<UdevDeviceMonitor>();
+
+            // Backends go last
+            ServiceManager.TryCreateService<EvdevBackend>();
+            ServiceManager.TryCreateService<HidRawBackend>();
             // TODO: Temporarily disabled until it can be integrated with UdevDeviceMonitor
             // BackendManager.TryCreateService<USBService>();
         }

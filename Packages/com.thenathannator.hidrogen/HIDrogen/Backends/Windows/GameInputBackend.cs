@@ -8,7 +8,7 @@ using UnityEngine.InputSystem.Utilities;
 
 namespace HIDrogen.Backend.Windows
 {
-    internal partial class GameInputBackend : ICustomInputBackend
+    internal partial class GameInputBackend : ICustomInputService
     {
         public const string InterfaceName = "GameInput";
         public static readonly FourCC InputFormat = new FourCC('G', 'I', 'P');
@@ -50,6 +50,10 @@ namespace HIDrogen.Backend.Windows
             {
                 throw new Exception($"Failed to register GameInput device callback: 0x{result:X8}");
             }
+        }
+
+        public void LateStart()
+        {
         }
 
         public void Stop()

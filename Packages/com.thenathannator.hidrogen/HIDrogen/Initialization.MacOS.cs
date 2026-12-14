@@ -1,6 +1,6 @@
 #if UNITY_STANDALONE_OSX
 using HIDrogen.Backend;
-using HIDrogen.Services.USB;
+using HIDrogen.Backend.USB;
 
 namespace HIDrogen
 {
@@ -8,7 +8,7 @@ namespace HIDrogen
     {
         static partial void PlatformInitialize()
         {
-            BackendManager.TryCreateService<USBService>();
+            ServiceManager.TryCreateService<USBService>();
         }
 
         static partial void PlatformUninitialize()

@@ -7,7 +7,7 @@ using UnityEngine.InputSystem.LowLevel;
 
 namespace HIDrogen.Backend.Windows
 {
-    internal partial class XInputBackend : ICustomInputBackend
+    internal partial class XInputBackend : ICustomInputService
     {
         private const double kRefreshPeriod = 1.0;
         private double m_LastRefreshTime;
@@ -29,6 +29,10 @@ namespace HIDrogen.Backend.Windows
         public void Start()
         {
             CheckForNewDevices();
+        }
+
+        public void LateStart()
+        {
         }
 
         public void Stop()

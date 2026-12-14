@@ -1,20 +1,13 @@
 #if UNITY_STANDALONE_LINUX
 using System;
-using HIDrogen.Backend;
 using HIDrogen.Backend.Linux;
 using HIDrogen.Imports.Linux;
 using HIDrogen.Imports.Posix;
 
 // TODO: Avoid allocations from string unmarshalling where reasonable
 
-namespace HIDrogen.Services.Linux
+namespace HIDrogen.Backend.Linux
 {
-    internal interface IUdevProbe
-    {
-        bool ProbeDeviceAdd(udev_context udev, udev_device device);
-        void ProbeDeviceRemove(udev_context udev, udev_device device);
-    }
-
     internal class UdevDeviceMonitor : ICustomInputService
     {
         private Udev m_Udev;
@@ -233,23 +226,23 @@ namespace HIDrogen.Services.Linux
             // Probing for one subsystem may fail due to things such as device permission issues,
             // so we try each in sequence until one succeeds
 
-            if (BackendManager.TryGetService<LinuxSteamManager>().TryProbeAdd(m_Context, device))
+            if (ServiceManager.TryGetService<LinuxSteamManager>().TryProbeAdd(m_Context, device))
             {
                 return;
             }
 
             // TODO
-            // if (BackendManager.TryGetBackend<UsbManager>().TryProbeAdd(m_Context, device))
+            // if (BackendManager.TryGetService<UsbManager>().TryProbeAdd(m_Context, device))
             // {
             //     return;
             // }
 
-            if (BackendManager.TryGetBackend<HidRawBackend>().TryProbeAdd(m_Context, device))
+            if (ServiceManager.TryGetService<HidRawBackend>().TryProbeAdd(m_Context, device))
             {
                 return;
             }
 
-            if (BackendManager.TryGetBackend<EvdevBackend>().TryProbeAdd(m_Context, device))
+            if (ServiceManager.TryGetService<EvdevBackend>().TryProbeAdd(m_Context, device))
             {
                 return;
             }
@@ -257,42 +250,10 @@ namespace HIDrogen.Services.Linux
 
         private void OnDeviceRemoved(udev_device device)
         {
-            BackendManager.TryGetService<LinuxSteamManager>().TryProbeRemove(m_Context, device);
-            // BackendManager.TryGetBackend<UsbManager>().TryProbeRemove(m_Context, device); // TODO
-            BackendManager.TryGetBackend<HidRawBackend>().TryProbeRemove(m_Context, device);
-            BackendManager.TryGetBackend<EvdevBackend>().TryProbeRemove(m_Context, device);
-        }
-    }
-
-    internal static class UdevProbeExtensions
-    {
-        public static bool TryProbeAdd(this IUdevProbe probe, udev_context udev, udev_device device)
-        {
-            try
-            {
-                if (probe != null)
-                {
-                    return probe.ProbeDeviceAdd(udev, device);
-                }
-            }
-            catch (Exception ex)
-            {
-                Logging.Exception($"Failed to probe addition for {probe.GetType().Name}", ex);
-            }
-
-            return false;
-        }
-
-        public static void TryProbeRemove(this IUdevProbe probe, udev_context udev, udev_device device)
-        {
-            try
-            {
-                probe?.ProbeDeviceRemove(udev, device);
-            }
-            catch (Exception ex)
-            {
-                Logging.Exception($"Failed to probe removal for {probe.GetType().Name}", ex);
-            }
+            ServiceManager.TryGetService<LinuxSteamManager>().TryProbeRemove(m_Context, device);
+            // BackendManager.TryGetService<UsbManager>().TryProbeRemove(m_Context, device); // TODO
+            ServiceManager.TryGetService<HidRawBackend>().TryProbeRemove(m_Context, device);
+            ServiceManager.TryGetService<EvdevBackend>().TryProbeRemove(m_Context, device);
         }
     }
 }

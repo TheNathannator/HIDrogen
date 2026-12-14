@@ -7,7 +7,6 @@ using System.Reflection;
 using HIDrogen.Imports.Linux;
 using HIDrogen.Imports.Posix;
 using HIDrogen.LowLevel;
-using HIDrogen.Services.Linux;
 using HIDrogen.Utilities;
 using UnityEngine;
 using UnityEngine.InputSystem.HID;
@@ -16,7 +15,7 @@ using UnityEngine.InputSystem.Utilities;
 
 namespace HIDrogen.Backend.Linux
 {
-    internal class HidRawBackend : ICustomInputBackend, IUdevProbe
+    internal class HidRawBackend : ICustomInputService, IUdevProbe
     {
         internal struct AddContext : IDisposable
         {
@@ -68,6 +67,10 @@ namespace HIDrogen.Backend.Linux
         {
         }
 
+        public void LateStart()
+        {
+        }
+
         public void Stop()
         {
             m_BackendIdsBySyspath.Clear();
@@ -114,7 +117,7 @@ namespace HIDrogen.Backend.Linux
                     }
                 }
 
-                var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
+                var filter = ServiceManager.TryGetService<LinuxDeviceFilter>();
 
                 if (!CollectDeviceInfo(udev, hidraw, out var deviceInfo) ||
                     (filter != null && !filter.IsDeviceAllowed(hidraw, deviceInfo)) ||

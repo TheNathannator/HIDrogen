@@ -6,7 +6,7 @@ using UnityEngine.InputSystem.HID;
 using UnityEngine.InputSystem.Layouts;
 using UnityEngine.InputSystem.LowLevel;
 
-namespace HIDrogen.Services.Linux
+namespace HIDrogen.Backend.Linux
 {
     /// <summary>
     /// Shims out the existing Linux support so we can replace it with our own.

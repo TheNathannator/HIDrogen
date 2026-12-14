@@ -5,7 +5,6 @@ using System.IO;
 using HIDrogen.Devices;
 using HIDrogen.Devices.LowLevel;
 using HIDrogen.Imports.Linux;
-using HIDrogen.Services.Linux;
 using HIDrogen.Utilities;
 using UnityEngine.InputSystem.LowLevel;
 
@@ -85,7 +84,7 @@ namespace HIDrogen.Backend.Linux
 
         void ICustomInputService.Start()
         {
-            m_DeviceMonitor = BackendManager.TryGetService<UdevDeviceMonitor>();
+            m_DeviceMonitor = ServiceManager.TryGetService<UdevDeviceMonitor>();
             if (m_DeviceMonitor == null)
             {
                 Logging.Error($"udev device monitor is required for Steam manager!");
@@ -255,7 +254,7 @@ namespace HIDrogen.Backend.Linux
         {
             if (GetVirtualDeviceInfo(device, out var steamInfo))
             {
-                var filter = BackendManager.TryGetService<LinuxDeviceFilter>();
+                var filter = ServiceManager.TryGetService<LinuxDeviceFilter>();
                 if (filter != null &&
                     // Name is deliberately omitted, in case the provided name ends up matching a banned pattern
                     // (we already know this is a gamepad, so it should never be invalid due to bans for other kinds of devices)
@@ -275,7 +274,7 @@ namespace HIDrogen.Backend.Linux
                 );
             }
 
-            if (!BackendManager.TryGetBackend<EvdevBackend>().TryProbeAdd(udev, device))
+            if (!ServiceManager.TryGetService<EvdevBackend>().TryProbeAdd(udev, device))
             {
                 Logging.Verbose($"Failed to add Steam evdev device {device.get_devnode().ToString()}");
             }
@@ -291,7 +290,7 @@ namespace HIDrogen.Backend.Linux
                 );
             }
 
-            BackendManager.TryGetBackend<EvdevBackend>().TryProbeRemove(udev, device);
+            ServiceManager.TryGetService<EvdevBackend>().TryProbeRemove(udev, device);
         }
 
         public static bool IsVirtualController(ushort vendorId, ushort productId)
